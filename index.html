@@ -2436,12 +2436,9 @@
         drawer.setAttribute('aria-hidden', String(!show));
         if(show){
           badge.classList.remove('show');
-          syncChatViewport();
           panel.scrollIntoView({behavior:'instant',block:'end'});
           if(window.matchMedia('(pointer: fine)').matches) input.focus();
         } else {
-          drawer.style.height = '';
-          drawer.style.top = '';
           requestAnimationFrame(() => window.scrollTo(0, homeScrollY));
         }
       }
@@ -2467,51 +2464,15 @@
       // the on-screen keyboard / Safari bottom bar with no gap showing the
       // page behind (Messenger-style). No transform is needed.
       const visualViewport = window.visualViewport || null;
-      // iOS Safari excludes the home-indicator safe area (and keyboard
-      // accessory strip) from visualViewport.height, leaving a visible gap
-      // below the composer when the keyboard is open. Measure it once and
-      // extend the drawer by it (iOS only) so the composer sits directly
-      // on top of the keyboard/accessory area, Messenger-style.
-      const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-      let safeAreaBottom = 0;
-      function measureSafeAreaBottom(){
-        const probe = document.createElement('div');
-        probe.style.cssText = 'position:fixed;top:0;left:0;visibility:hidden;pointer-events:none;padding-bottom:env(safe-area-inset-bottom, 0px)';
-        document.body.appendChild(probe);
-        safeAreaBottom = parseFloat(getComputedStyle(probe).paddingBottom) || 0;
-        probe.remove();
+      // Mobile sizing is pure CSS: the drawer fills 100dvh and the viewport
+      // meta uses interactive-widget=resizes-content, so the browser itself
+      // shrinks the layout viewport when the keyboard opens and the composer
+      // stays glued above it (Messenger-style) with no JS resizing to
+      // desync or collapse during the keyboard animation. We only keep the
+      // latest message pinned to the bottom on visual viewport changes.
+      if(window.visualViewport){
+        window.visualViewport.addEventListener('resize', () => { if(isOpen) scrollEnd(); });
       }
-      function syncChatViewport(){
-        const vv = window.visualViewport;
-        if(!window.matchMedia('(max-width: 767px)').matches || !vv){
-          drawer.style.height = '';
-          drawer.style.top = '';
-          return;
-        }
-        if(!safeAreaBottom) measureSafeAreaBottom();
-        // Safari can report transient near-zero visual heights while the
-        // keyboard animates; clamp to a sane range so the chat never collapses.
-        // The drawer is top-anchored to the layout viewport, so follow the
-        // visual viewport's own offset (it scrolls when the keyboard opens)
-        // to always exactly cover the visible area.
-        const layoutH = window.innerHeight;
-        const keyboardOpen = layoutH - vv.height - vv.offsetTop > 80;
-        const extended = vv.height + (isIOS && keyboardOpen ? safeAreaBottom : 0);
-        const maxH = Math.max(160, layoutH - vv.offsetTop);
-        const h = Math.round(Math.min(Math.max(extended, 160), maxH));
-        drawer.style.height = h + 'px';
-        drawer.style.top = vv.offsetTop + 'px';
-        if(isOpen) scrollEnd();
-      }
-      if(visualViewport){
-        visualViewport.addEventListener('resize', syncChatViewport);
-        visualViewport.addEventListener('scroll', syncChatViewport);
-      }
-      window.addEventListener('resize', syncChatViewport);
-      input.addEventListener('focus', () => {
-        syncChatViewport();
-        setTimeout(syncChatViewport, 300);
-      });
       fa.addEventListener('click', enterChat);
       backdrop.addEventListener('click', () => setOpen(false));
       closeBtn.addEventListener('click', () => setOpen(false));
