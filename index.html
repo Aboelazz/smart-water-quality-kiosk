@@ -2,7 +2,7 @@
 <html lang="en" dir="ltr">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
   <meta name="theme-color" content="#102A43" />
   <meta name="description" content="Smart Water Quality Analysis — sensor monitoring dashboard with water analysis, filter recommendations, and a bilingual AI water expert." />
   <title>Smart Water Quality Analysis</title>
@@ -2467,6 +2467,20 @@
       // the on-screen keyboard / Safari bottom bar with no gap showing the
       // page behind (Messenger-style). No transform is needed.
       const visualViewport = window.visualViewport || null;
+      // iOS Safari excludes the home-indicator safe area (and keyboard
+      // accessory strip) from visualViewport.height, leaving a visible gap
+      // below the composer when the keyboard is open. Measure it once and
+      // extend the drawer by it (iOS only) so the composer sits directly
+      // on top of the keyboard/accessory area, Messenger-style.
+      const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      let safeAreaBottom = 0;
+      function measureSafeAreaBottom(){
+        const probe = document.createElement('div');
+        probe.style.cssText = 'position:fixed;top:0;left:0;visibility:hidden;pointer-events:none;padding-bottom:env(safe-area-inset-bottom, 0px)';
+        document.body.appendChild(probe);
+        safeAreaBottom = parseFloat(getComputedStyle(probe).paddingBottom) || 0;
+        probe.remove();
+      }
       function syncChatViewport(){
         const vv = window.visualViewport;
         if(!window.matchMedia('(max-width: 767px)').matches || !vv){
@@ -2474,13 +2488,17 @@
           drawer.style.top = '';
           return;
         }
+        if(!safeAreaBottom) measureSafeAreaBottom();
         // Safari can report transient near-zero visual heights while the
         // keyboard animates; clamp to a sane range so the chat never collapses.
         // The drawer is top-anchored to the layout viewport, so follow the
         // visual viewport's own offset (it scrolls when the keyboard opens)
         // to always exactly cover the visible area.
-        const maxH = Math.max(160, window.innerHeight - vv.offsetTop);
-        const h = Math.round(Math.min(Math.max(vv.height, 160), maxH));
+        const layoutH = window.innerHeight;
+        const keyboardOpen = layoutH - vv.height - vv.offsetTop > 80;
+        const extended = vv.height + (isIOS && keyboardOpen ? safeAreaBottom : 0);
+        const maxH = Math.max(160, layoutH - vv.offsetTop);
+        const h = Math.round(Math.min(Math.max(extended, 160), maxH));
         drawer.style.height = h + 'px';
         drawer.style.top = vv.offsetTop + 'px';
         if(isOpen) scrollEnd();
