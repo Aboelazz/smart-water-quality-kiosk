@@ -56,6 +56,16 @@ The live deployment runs on **Vercel** (Hobby plan, no credit card required) thr
 
 ---
 
+## Install as App (PWA)
+
+The site is installable as a Progressive Web App (`manifest.webmanifest`, `service-worker.js`, icons in `icons/`).
+
+- **iPhone (Safari):** open the site, tap **Share** → **Add to Home Screen** → **Add**. iOS has no install prompt; this is the supported flow. The app launches standalone as "Smart Water" with its own icon.
+- **Android (Chrome):** use the **Install app** prompt (or menu → **Install app / Add to Home screen**).
+- **Offline behavior:** the service worker caches only the static shell (HTML, manifest, icons). API responses (`/api/*`) are **never** cached — sensor/chat data always comes from the network, and the dashboard shows its Preview/offline state when the Pi is unreachable. Bump `CACHE_NAME` in `service-worker.js` whenever the shell changes.
+
+---
+
 ## Connecting Raspberry Pi 4 Securely (Cloudflare Tunnel)
 
 `pi_edge/server.py` runs locally on your Raspberry Pi 4 on port `8000`. Because a hosted Render server cannot reach private LAN addresses (`192.168.x.x`), expose the Pi safely over HTTPS using **Cloudflare Tunnel** instead of port-forwarding or publishing local IPs:
