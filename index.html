@@ -2472,7 +2472,10 @@
           drawer.style.height = '';
           return;
         }
-        drawer.style.height = vv.height + 'px';
+        // Safari can report transient near-zero visual heights while the
+        // keyboard animates; clamp to a sane range so the chat never collapses.
+        const h = Math.round(Math.min(Math.max(vv.height, 160), window.innerHeight));
+        drawer.style.height = h + 'px';
         if(isOpen) scrollEnd();
       }
       if(visualViewport){
