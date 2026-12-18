@@ -2401,23 +2401,32 @@
       }
       function toggle(){ setOpen(!isOpen); }
 
-      // On mobile, keep the composer visible above the on-screen keyboard
-      // and browser chrome by sizing the drawer to the visual viewport.
+      // On mobile, align the drawer with the *visual* viewport so the
+      // composer stays above the on-screen keyboard / Safari bottom bar:
+      // shrink to visual height and lift by whatever the visual viewport
+      // no longer covers (keyboard + browser chrome).
       const visualViewport = window.visualViewport || null;
       function syncChatViewport(){
-        if(!window.matchMedia('(max-width: 767px)').matches || !visualViewport){
+        const vv = window.visualViewport;
+        if(!window.matchMedia('(max-width: 767px)').matches || !vv){
           drawer.style.height = '';
           drawer.style.transform = '';
           return;
         }
-        drawer.style.height = visualViewport.height + 'px';
-        drawer.style.transform = visualViewport.offsetTop ? `translateY(${visualViewport.offsetTop}px)` : '';
+        const keyboardInset = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
+        drawer.style.height = vv.height + 'px';
+        drawer.style.transform = keyboardInset ? `translateY(-${keyboardInset}px)` : '';
         if(isOpen) scrollEnd();
       }
       if(visualViewport){
         visualViewport.addEventListener('resize', syncChatViewport);
         visualViewport.addEventListener('scroll', syncChatViewport);
       }
+      window.addEventListener('resize', syncChatViewport);
+      input.addEventListener('focus', () => {
+        syncChatViewport();
+        setTimeout(syncChatViewport, 300);
+      });
       fa.addEventListener('click', toggle);
       backdrop.addEventListener('click', () => setOpen(false));
       closeBtn.addEventListener('click', () => setOpen(false));
