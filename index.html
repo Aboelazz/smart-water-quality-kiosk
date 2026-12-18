@@ -911,7 +911,6 @@
     .kiosk-box { padding: 18px 20px; border-radius: 18px; background: #FAFAFC; border: 1px solid rgba(0,0,0,0.045); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; }
     .kiosk-box-top { display: flex; align-items: center; gap: 14px; }
     .kiosk-box-title { margin: 0; font-size: 13.5px; font-weight: 600; color: var(--ink); }
-    .kiosk-box-ar { margin: 2px 0 0; font-size: 12px; color: var(--muted); text-align: left; }
     .gate-pill { display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: 999px; font-size: 11.5px; font-weight: 600; white-space: nowrap; background: rgba(0,0,0,0.06); color: var(--ink); }
     .gate-pill[data-state="OPEN"] { background: rgba(22,163,106,0.14); color: #1D7A36; }
     .gate-pill[data-state="PARTIAL"] { background: rgba(230,162,60,0.16); color: #A45A00; }
@@ -1550,7 +1549,6 @@
           <div class="kiosk-box-top" style="justify-content: space-between; width: 100%;">
             <div>
               <h3 class="kiosk-box-title">Sample Gate Potentiometer Control (360° Servo)</h3>
-              <p class="kiosk-box-ar" dir="rtl">التحكم التدريجي في بوابة العينة (مثل البوتنشميتر — أي فتحة من 0% إلى 100%)</p>
             </div>
             <div style="display:flex; align-items:center; gap:8px;">
               <span class="kiosk-spinner" id="gateSpinner" hidden aria-hidden="true" style="color: var(--blue);"></span>
@@ -1574,28 +1572,28 @@
               <div class="pot-slider-wrap">
                 <input class="pot-slider" id="gateSlider" type="range" min="0" max="100" step="1" value="0" aria-label="Sample gate opening percentage" />
                 <div class="pot-ticks">
-                  <span>0% مغلقة</span>
+                  <span>0% Closed</span>
                   <span>25%</span>
-                  <span>50% نص فتحة</span>
+                  <span>50% Half</span>
                   <span>75%</span>
-                  <span>100% مفتوحة</span>
+                  <span>100% Open</span>
                 </div>
               </div>
 
               <div class="pot-presets" role="group" aria-label="Quick gate positions">
-                <button class="pot-preset" type="button" data-pos="0" aria-pressed="true">0% مغلقة</button>
+                <button class="pot-preset" type="button" data-pos="0" aria-pressed="true">0% Closed</button>
                 <button class="pot-preset" type="button" data-pos="25" aria-pressed="false">25%</button>
-                <button class="pot-preset" type="button" data-pos="50" aria-pressed="false">50% نص فتحة</button>
+                <button class="pot-preset" type="button" data-pos="50" aria-pressed="false">50% Half</button>
                 <button class="pot-preset" type="button" data-pos="75" aria-pressed="false">75%</button>
-                <button class="pot-preset" type="button" data-pos="100" aria-pressed="false">100% مفتوحة</button>
+                <button class="pot-preset" type="button" data-pos="100" aria-pressed="false">100% Open</button>
               </div>
 
               <div class="pot-jog-row">
-                <p class="pot-jog-hint" dir="rtl">أو اتحكم يدويًا في لف السيرفو 360° بالضغط المستمر حتى يصل للفتحة المطلوبة:</p>
-                <button class="kiosk-btn kiosk-btn-subtle" id="gateJogCloseBtn" type="button">◀ لف للإغلاق (اضغط مطولاً)</button>
-                <button class="kiosk-btn kiosk-btn-subtle kiosk-btn-danger" id="gateJogStopBtn" type="button">■ إيقاف</button>
-                <button class="kiosk-btn kiosk-btn-subtle kiosk-btn-primary" id="gateJogOpenBtn" type="button">لف للفتح (اضغط مطولاً) ▶</button>
-                <button class="kiosk-btn kiosk-btn-subtle" id="gateZeroBtn" type="button" title="Mark current physical position as 0% closed">تعيين الوضع الحالي 0%</button>
+                <p class="pot-jog-hint">Or hold to jog the 360° servo until it reaches the desired opening:</p>
+                <button class="kiosk-btn kiosk-btn-subtle" id="gateJogCloseBtn" type="button">◀ Hold to Close</button>
+                <button class="kiosk-btn kiosk-btn-subtle kiosk-btn-danger" id="gateJogStopBtn" type="button">■ Stop</button>
+                <button class="kiosk-btn kiosk-btn-subtle kiosk-btn-primary" id="gateJogOpenBtn" type="button">Hold to Open ▶</button>
+                <button class="kiosk-btn kiosk-btn-subtle" id="gateZeroBtn" type="button" title="Mark current physical position as 0% closed">Set Current as 0%</button>
               </div>
             </div>
           </div>
@@ -2073,9 +2071,9 @@
 
         if (piEls.gatePill) {
           piEls.gatePill.dataset.state = st;
-          if (st === 'OPEN') piEls.gatePill.textContent = `OPEN · ${pct}% (مفتوحة)`;
-          else if (st === 'PARTIAL') piEls.gatePill.textContent = `PARTIAL · ${pct}% (فتحة جزئية)`;
-          else piEls.gatePill.textContent = `CLOSED · ${pct}% (مغلقة)`;
+          if (st === 'OPEN') piEls.gatePill.textContent = `OPEN · ${pct}%`;
+          else if (st === 'PARTIAL') piEls.gatePill.textContent = `PARTIAL · ${pct}%`;
+          else piEls.gatePill.textContent = `CLOSED · ${pct}%`;
         }
 
         piEls.gatePresets.forEach((btn) => {
@@ -2236,7 +2234,7 @@
         renderGatePosition(pct);
 
         if (!kioskRuntime.live || !kioskRuntime.apiUrl) {
-          showToast(`Preview: ${pct}% (${Math.round((pct / 100) * 360)}°) — وصل الراسبيري باي 4 لتشغيل السيرفو`);
+          showToast(`Preview: ${pct}% (${Math.round((pct / 100) * 360)}°) — connect the Raspberry Pi 4 to drive the servo`);
           return;
         }
 
@@ -2252,7 +2250,7 @@
           const data = await res.json();
           if (data.status) applyPiTelemetry(data.status);
           else renderGatePosition(data.gate_position ?? pct, data.gate_state);
-          showToast(`تم ضبط البوابة على ${Math.round(data.gate_position ?? pct)}%`);
+          showToast(`Gate set to ${Math.round(data.gate_position ?? pct)}%`);
         } catch (err) {
           showToast(err.message || 'Gate position command failed (Pi offline)', 'error');
         } finally {
@@ -2263,7 +2261,7 @@
 
       async function sendJog(action, btnEl) {
         if (!kioskRuntime.live || !kioskRuntime.apiUrl) {
-          if (action !== 'stop') showToast('وصل الراسبيري باي 4 أولاً للتحكم اليدوي في السيرفو', 'error');
+          if (action !== 'stop') showToast('Connect the Raspberry Pi 4 first for manual servo control', 'error');
           return;
         }
         [piEls.jogOpenBtn, piEls.jogCloseBtn].forEach(b => b?.classList.remove('is-jogging'));
@@ -2286,7 +2284,7 @@
       async function calibrateGateZero() {
         renderGatePosition(0, 'CLOSED');
         if (!kioskRuntime.live || !kioskRuntime.apiUrl) {
-          showToast('تم تعيين الوضع الحالي كـ 0% (مغلق) محليًا');
+          showToast('Current position set as 0% (closed) locally');
           return;
         }
         try {
@@ -2294,7 +2292,7 @@
           if (!res.ok) throw new Error(`Calibrate API returned ${res.status}`);
           const data = await res.json();
           if (data.status) applyPiTelemetry(data.status);
-          showToast('تم تعيين الوضع الفيزيائي الحالي كـ 0% (مغلق)');
+          showToast('Physical position set as 0% (closed)');
         } catch (err) {
           showToast(err.message || 'Calibration failed', 'error');
         }
