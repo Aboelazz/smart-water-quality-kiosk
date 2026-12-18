@@ -48,6 +48,14 @@ An Apple-inspired **Smart Water Quality Analysis** dashboard with a bilingual (A
 
 ---
 
+## Vercel Deployment (Free-Tier Production)
+
+The live deployment runs on **Vercel** (Hobby plan, no credit card required) through the serverless adapter in `api/[...path].js`, which re-exports the Express app from `server.js`. Every push to `main` on GitHub automatically deploys. Configure `GEMINI_API_KEY` (and optionally `PI_API_URL`) under **Project → Settings → Environment Variables** in Vercel — never commit secrets to Git.
+
+`server.js` still runs standalone with `npm start` for local development and Render: it only binds a port when executed directly (`require.main === module`), so importing it as a serverless handler has no side effects.
+
+---
+
 ## Connecting Raspberry Pi 4 Securely (Cloudflare Tunnel)
 
 `pi_edge/server.py` runs locally on your Raspberry Pi 4 on port `8000`. Because a hosted Render server cannot reach private LAN addresses (`192.168.x.x`), expose the Pi safely over HTTPS using **Cloudflare Tunnel** instead of port-forwarding or publishing local IPs:

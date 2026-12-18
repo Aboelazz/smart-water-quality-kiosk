@@ -725,7 +725,11 @@ app.get('/api/health', (req, res) => {
 process.on('uncaughtException', (err) => console.error('Uncaught exception:', err));
 process.on('unhandledRejection', (err) => console.error('Unhandled rejection:', err));
 
-const HOST = process.env.HOST || '0.0.0.0';
-const PORT = parseInt(process.env.PORT || '3000', 10);
-const server = app.listen(PORT, HOST, () => console.log(`Smart Water Analysis chat API listening on http://${HOST}:${PORT}`));
-server.on('error', (err) => console.error('Server listen error:', err));
+module.exports = app;
+
+if (require.main === module) {
+  const HOST = process.env.HOST || '0.0.0.0';
+  const PORT = parseInt(process.env.PORT || '3000', 10);
+  const server = app.listen(PORT, HOST, () => console.log(`Smart Water Analysis chat API listening on http://${HOST}:${PORT}`));
+  server.on('error', (err) => console.error('Server listen error:', err));
+}
