@@ -1,0 +1,21 @@
+{
+  "name": "smart-water-analysis",
+  "version": "1.0.0",
+  "description": "Smart Water Quality Analysis dashboard with bilingual AI Water Expert chatbot",
+  "main": "server.js",
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js",
+    "server": "node server.js",
+    "dev:server": "node server.js"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "cors": "^2.8.6",
+    "dotenv": "^16.6.1",
+    "express": "^4.22.3"
+  }
+}

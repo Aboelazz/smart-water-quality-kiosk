@@ -1,0 +1,12 @@
+{
+  "calibrated": false,
+  "notes": "Default constants until 2-point buffer calibration is performed on physical probes.",
+  "a0_tds_multiplier": 1.0,
+  "a1_ph_multiplier": 2.0,
+  "a2_turbidity_multiplier": 2.0,
+  "tds_k_value": 1.0,
+  "ph_neutral_voltage": 2.5,
+  "ph_slope": -5.7,
+  "turbidity_clear_voltage": 4.1,
+  "turbidity_slope": -1120.4
+}

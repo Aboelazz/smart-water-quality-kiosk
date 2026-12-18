@@ -1,0 +1,2485 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#F5F5F7" />
+  <meta name="description" content="A calm, Apple-inspired kiosk preview for smart water quality analysis, with live-style sensor readings and filter recommendations." />
+  <title>Smart Water Quality Analysis</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'SF Pro Display', 'Segoe UI', 'sans-serif']
+          },
+          colors: {
+            canvas: '#F5F5F7',
+            ink: '#1D1D1F',
+            muted: '#86868B',
+            appleblue: '#0071E3',
+            mint: '#34C759',
+            amber: '#FF9F0A',
+            coral: '#FF3B30'
+          }
+        }
+      }
+    };
+  </script>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+
+  <style>
+    :root {
+      --canvas: #F5F5F7;
+      --surface: #FFFFFF;
+      --ink: #1D1D1F;
+      --muted: #6E6E73;
+      --muted-dark: #6E6E73;
+      --blue: #0071E3;
+      --green: #34C759;
+      --amber: #FF9F0A;
+      --coral: #FF3B30;
+      --hairline: rgba(0, 0, 0, 0.04);
+      --ease: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html {
+      background: var(--canvas);
+      scroll-behavior: smooth;
+    }
+
+    body {
+      min-height: 100vh;
+      margin: 0;
+      background: var(--canvas);
+      color: var(--ink);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', sans-serif;
+      font-feature-settings: 'cv11', 'ss01';
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+    }
+
+    ::selection {
+      background: rgba(0, 113, 227, 0.16);
+      color: var(--ink);
+    }
+
+    .ambient-light {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      background:
+        radial-gradient(1000px 560px at 50% -10%, rgba(0, 113, 227, 0.065), transparent 68%),
+        radial-gradient(680px 460px at 100% 12%, rgba(52, 199, 89, 0.038), transparent 70%);
+    }
+
+    .site-header {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: rgba(255, 255, 255, 0.8);
+      border-bottom: 1px solid rgba(0, 0, 0, 0.055);
+      -webkit-backdrop-filter: saturate(180%) blur(20px);
+      backdrop-filter: saturate(180%) blur(20px);
+    }
+
+    .nav-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+      width: 100%;
+      max-width: 1200px;
+      min-height: 68px;
+      margin: 0 auto;
+      padding: 0 32px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .brand-mark {
+      display: grid;
+      place-items: center;
+      width: 32px;
+      height: 32px;
+      flex: 0 0 auto;
+      border-radius: 10px;
+      color: #FFFFFF;
+      background: linear-gradient(145deg, #1683F1, #0071E3);
+      box-shadow: 0 4px 12px rgba(0, 113, 227, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+    }
+
+    .brand-title {
+      overflow: hidden;
+      color: var(--ink);
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: -0.012em;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .segmented {
+      position: relative;
+      display: flex;
+      align-items: center;
+      flex: 0 0 auto;
+      gap: 2px;
+      padding: 3px;
+      border: 1px solid rgba(0, 0, 0, 0.025);
+      border-radius: 12px;
+      background: rgba(118, 118, 128, 0.1);
+      isolation: isolate;
+    }
+
+    .segment-glider {
+      position: absolute;
+      top: 3px;
+      bottom: 3px;
+      left: 0;
+      z-index: 0;
+      width: 0;
+      border-radius: 9px;
+      background: #FFFFFF;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.1), 0 0 0 0.5px rgba(0, 0, 0, 0.035);
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .segmented.is-ready .segment-glider {
+      opacity: 1;
+    }
+
+    .segment {
+      position: relative;
+      z-index: 1;
+      appearance: none;
+      border: 0;
+      border-radius: 9px;
+      padding: 7px 13px;
+      background: transparent;
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 500;
+      letter-spacing: -0.006em;
+      line-height: 1;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: color 0.22s ease, transform 0.22s var(--ease);
+    }
+
+    .segment:hover {
+      color: var(--ink);
+    }
+
+    .segment[aria-pressed="true"] {
+      color: var(--ink);
+    }
+
+    .segment:active {
+      transform: scale(0.97);
+    }
+
+    .segment:focus-visible {
+      outline: 2px solid var(--blue);
+      outline-offset: 2px;
+    }
+
+    .page-shell {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 28px 32px 92px;
+    }
+
+    .report-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
+      margin-bottom: 18px;
+      padding: 0 4px;
+    }
+
+    .report-location {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      color: var(--muted);
+      font-size: 12.5px;
+      font-weight: 500;
+      letter-spacing: -0.005em;
+    }
+
+    .meta-divider {
+      width: 1px;
+      height: 12px;
+      background: rgba(0, 0, 0, 0.11);
+    }
+
+    .live-status {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 500;
+      letter-spacing: -0.005em;
+    }
+
+    .live-status strong {
+      color: var(--muted-dark);
+      font-weight: 500;
+    }
+
+    .live-divider {
+      width: 1px;
+      height: 11px;
+      background: rgba(0, 0, 0, 0.11);
+    }
+
+    .live-dot {
+      width: 6px;
+      height: 6px;
+      flex: 0 0 auto;
+      border-radius: 999px;
+      background: var(--green);
+      box-shadow: 0 0 0 4px rgba(52, 199, 89, 0.11);
+      animation: breathe 3.2s ease-in-out infinite;
+    }
+
+    .card {
+      border: 1px solid var(--hairline);
+      border-radius: 24px;
+      background: var(--surface);
+      box-shadow: 0 4px 24px rgba(0, 0, 0, 0.03);
+    }
+
+    .hero-card {
+      position: relative;
+      overflow: hidden;
+      padding: 34px 36px;
+    }
+
+    .hero-card::before {
+      content: '';
+      position: absolute;
+      top: -270px;
+      right: -120px;
+      width: 520px;
+      height: 520px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(0, 113, 227, 0.08) 0%, rgba(0, 113, 227, 0) 68%);
+      pointer-events: none;
+    }
+
+    .hero-card::after {
+      content: '';
+      position: absolute;
+      bottom: -290px;
+      left: 14%;
+      width: 480px;
+      height: 420px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(52, 199, 89, 0.035) 0%, rgba(52, 199, 89, 0) 70%);
+      pointer-events: none;
+    }
+
+    .hero-layout {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      align-items: center;
+      gap: 32px;
+    }
+
+    .hero-main {
+      display: flex;
+      align-items: flex-start;
+      flex: 1 1 auto;
+      gap: 22px;
+      min-width: 0;
+    }
+
+    .hero-icon-badge {
+      display: grid;
+      place-items: center;
+      width: 76px;
+      height: 76px;
+      flex: 0 0 auto;
+      border: 1px solid rgba(255, 255, 255, 0.7);
+      border-radius: 22px;
+      background: linear-gradient(145deg, #EDF6FF 0%, #D9EAFF 100%);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 8px 20px rgba(0, 113, 227, 0.07);
+    }
+
+    .hero-copy {
+      min-width: 0;
+    }
+
+    .recommendation-label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 500;
+      letter-spacing: -0.005em;
+    }
+
+    .recommendation-marker {
+      width: 6px;
+      height: 6px;
+      flex: 0 0 auto;
+      border-radius: 999px;
+      background: var(--blue);
+      box-shadow: 0 0 0 4px rgba(0, 113, 227, 0.075);
+    }
+
+    .hero-title {
+      margin: 10px 0 0;
+      color: var(--ink);
+      font-size: clamp(30px, 3.2vw, 38px);
+      font-weight: 700;
+      letter-spacing: -0.038em;
+      line-height: 1.08;
+    }
+
+    .hero-subtitle {
+      max-width: 640px;
+      margin: 12px 0 0;
+      color: var(--muted-dark);
+      font-size: 15px;
+      font-weight: 400;
+      letter-spacing: -0.009em;
+      line-height: 1.55;
+    }
+
+    .hero-pills {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 9px;
+      margin-top: 20px;
+    }
+
+    .confidence-pill,
+    .quiet-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border-radius: 999px;
+      padding: 7px 11px;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: -0.005em;
+      line-height: 1.2;
+    }
+
+    .confidence-pill {
+      border: 1px solid rgba(0, 113, 227, 0.08);
+      background: rgba(0, 113, 227, 0.07);
+      color: #0066CC;
+    }
+
+    .confidence-pill svg {
+      opacity: 0.85;
+    }
+
+    .quiet-chip {
+      border: 1px solid rgba(0, 0, 0, 0.03);
+      background: #F5F5F7;
+      color: var(--muted);
+      font-weight: 500;
+    }
+
+    .quality-panel {
+      display: flex;
+      align-items: center;
+      flex: 0 0 auto;
+      gap: 17px;
+      min-width: 246px;
+      padding-left: 32px;
+      border-left: 1px solid rgba(0, 0, 0, 0.06);
+    }
+
+    .score-ring {
+      position: relative;
+      width: 112px;
+      height: 112px;
+      flex: 0 0 auto;
+    }
+
+    .score-ring svg {
+      display: block;
+      width: 100%;
+      height: 100%;
+      transform: rotate(-90deg);
+    }
+
+    .ring-progress {
+      transition: stroke-dashoffset 0.85s var(--ease), stroke 0.35s ease;
+    }
+
+    .score-center {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      padding-top: 1px;
+    }
+
+    .score-value {
+      color: var(--ink);
+      font-size: 27px;
+      font-weight: 600;
+      letter-spacing: -0.045em;
+      line-height: 1;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .score-unit {
+      margin-top: 5px;
+      color: var(--muted);
+      font-size: 9px;
+      font-weight: 500;
+      letter-spacing: 0.005em;
+      line-height: 1;
+    }
+
+    .quality-label {
+      margin-top: 2px;
+      font-size: 18px;
+      font-weight: 600;
+      letter-spacing: -0.022em;
+      line-height: 1.3;
+      transition: color 0.35s ease;
+    }
+
+    .quality-caption {
+      margin-top: 4px;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 400;
+      letter-spacing: -0.003em;
+      line-height: 1.4;
+    }
+
+    .warning-shell {
+      display: grid;
+      grid-template-rows: 0fr;
+      margin-top: 0;
+      opacity: 0;
+      visibility: hidden;
+      transition:
+        grid-template-rows 0.45s var(--ease),
+        opacity 0.3s ease,
+        margin-top 0.45s var(--ease),
+        visibility 0s linear 0.45s;
+    }
+
+    .warning-shell.is-visible {
+      grid-template-rows: 1fr;
+      margin-top: 12px;
+      opacity: 1;
+      visibility: visible;
+      transition:
+        grid-template-rows 0.45s var(--ease),
+        opacity 0.35s ease 0.05s,
+        margin-top 0.45s var(--ease),
+        visibility 0s linear 0s;
+    }
+
+    .warning-inner {
+      overflow: hidden;
+    }
+
+    .warning-banner {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      padding: 12px 15px;
+      border: 1px solid rgba(255, 159, 10, 0.14);
+      border-radius: 16px;
+      background: linear-gradient(90deg, rgba(255, 159, 10, 0.105), rgba(255, 159, 10, 0.055));
+      color: #7A4B08;
+      font-size: 12.5px;
+      font-weight: 400;
+      letter-spacing: -0.005em;
+      line-height: 1.45;
+    }
+
+    .warning-icon {
+      display: grid;
+      place-items: center;
+      width: 26px;
+      height: 26px;
+      flex: 0 0 auto;
+      border-radius: 8px;
+      background: rgba(255, 159, 10, 0.15);
+      color: #B56800;
+    }
+
+    .warning-copy {
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+
+    .warning-copy strong {
+      font-weight: 600;
+    }
+
+    .warning-value {
+      flex: 0 0 auto;
+      border: 1px solid rgba(255, 159, 10, 0.12);
+      border-radius: 999px;
+      padding: 4px 9px;
+      background: rgba(255, 255, 255, 0.48);
+      color: #9A5A00;
+      font-size: 11px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .sensor-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+      margin-top: 16px;
+    }
+
+    .sensor-card {
+      position: relative;
+      overflow: hidden;
+      padding: 23px 24px 20px;
+    }
+
+    .sensor-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .sensor-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      padding-top: 2px;
+    }
+
+    .sensor-dot {
+      width: 6px;
+      height: 6px;
+      flex: 0 0 auto;
+      border-radius: 999px;
+      background: var(--sensor-accent, var(--blue));
+      box-shadow: 0 0 0 3px var(--sensor-halo, rgba(0, 113, 227, 0.08));
+    }
+
+    .sensor-title {
+      margin: 0;
+      color: var(--muted);
+      font-size: 12.5px;
+      font-weight: 500;
+      letter-spacing: -0.005em;
+      line-height: 1.45;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      flex: 0 0 auto;
+      gap: 5px;
+      border-radius: 999px;
+      padding: 5px 8px;
+      font-size: 10.5px;
+      font-weight: 600;
+      letter-spacing: -0.005em;
+      line-height: 1.2;
+      white-space: nowrap;
+      transition: color 0.35s ease, background-color 0.35s ease;
+    }
+
+    .status-pill .status-dot {
+      width: 4px;
+      height: 4px;
+      border-radius: 999px;
+      background: currentColor;
+      opacity: 0.9;
+    }
+
+    .status-pill[data-tone="optimal"] {
+      background: #EAF8EE;
+      color: #1D7A36;
+    }
+
+    .status-pill[data-tone="caution"] {
+      background: #FFF4E5;
+      color: #A45A00;
+    }
+
+    .status-pill[data-tone="alert"] {
+      background: #FFECEB;
+      color: #B42318;
+    }
+
+    .sensor-reading {
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+      margin-top: 22px;
+    }
+
+    .sensor-value {
+      color: var(--ink);
+      font-size: 44px;
+      font-weight: 600;
+      letter-spacing: -0.052em;
+      line-height: 0.95;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .sensor-unit {
+      color: var(--muted);
+      font-size: 12.5px;
+      font-weight: 500;
+      letter-spacing: -0.005em;
+    }
+
+    .sensor-average {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      margin-top: 9px;
+      color: var(--muted);
+      font-size: 11.5px;
+      font-weight: 400;
+      letter-spacing: -0.003em;
+    }
+
+    .sensor-average strong {
+      color: var(--muted-dark);
+      font-weight: 500;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .chart-wrap {
+      position: relative;
+      height: 100px;
+      margin-top: 15px;
+    }
+
+    .chart-wrap canvas {
+      display: block;
+      width: 100% !important;
+      height: 100% !important;
+    }
+
+    .chart-caption {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 8px;
+      color: var(--muted);
+      font-size: 10.5px;
+      font-weight: 400;
+      letter-spacing: -0.002em;
+    }
+
+    .chart-caption span:last-child {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .page-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-top: 26px;
+      padding: 0 4px;
+      color: var(--muted);
+      font-size: 11.5px;
+      font-weight: 400;
+      letter-spacing: -0.003em;
+      line-height: 1.5;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    @keyframes breathe {
+      0%, 100% { box-shadow: 0 0 0 4px rgba(52, 199, 89, 0.11); }
+      50% { box-shadow: 0 0 0 6px rgba(52, 199, 89, 0.045); }
+    }
+
+    .chat-fab {
+      position: fixed;
+      inset: auto auto 28px 28px;
+      width: 56px;
+      height: 56px;
+      z-index: 1000;
+      border-radius: 56px;
+      background: linear-gradient(145deg, #0071E3, #005BB5);
+      border: 0;
+      color: #FFFFFF;
+      box-shadow: 0 8px 24px rgba(0,113,227,0.35);
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      transition: transform 0.22s var(--ease), opacity 0.22s ease;
+    }
+    .chat-fab:hover { transform: translateY(-2px); }
+    .chat-fab:active { transform: scale(0.95); }
+    .chat-badge {
+      position: absolute;
+      top: 6px;
+      right: 6px;
+      width: 18px; height: 18px;
+      border-radius: 50%;
+      background: #FF3B30;
+      color: #FFFFFF;
+      font-size: 10px;
+      font-weight: 700;
+      display: grid; place-items: center;
+      opacity: 0; transform: scale(0.8);
+      transition: opacity 0.22s ease, transform 0.22s var(--ease);
+    }
+    .chat-badge.show { opacity: 1; transform: scale(1); }
+
+    .chat-drawer {
+      position: fixed;
+      inset: auto auto 10px 10px;
+      width: 100%;
+      max-width: 420px;
+      height: 70vh;
+      max-height: 720px;
+      z-index: 1000;
+      display: none;
+      flex-direction: column;
+    }
+    .chat-drawer.is-open { display: flex; }
+    .chat-drawer-backdrop {
+      position: fixed; inset: 0; z-index: 999; background: rgba(0,0,0,0.35);
+      backdrop-filter: blur(4px); opacity: 0; transition: opacity 0.25s ease;
+      pointer-events: none;
+    }
+    .chat-drawer.is-open .chat-drawer-backdrop { opacity: 1; pointer-events: auto; }
+    .chat-drawer-panel {
+      position: relative; z-index: 1001;
+      display: flex; flex-direction: column;
+      width: 100%; height: 100%;
+      background: var(--surface);
+      border-radius: 24px 24px 0 0;
+      border: 1px solid var(--hairline);
+      box-shadow: 0 -12px 40px rgba(0,0,0,0.12);
+      overflow: hidden;
+      transform: translateY(120%);
+      transition: transform 0.35s var(--ease);
+    }
+    .chat-drawer.is-open .chat-drawer-panel { transform: translateY(0); }
+
+    .chat-header {
+      display: flex; align-items: center; justify-content: space-between;
+      flex: 0 0 auto;
+      padding: 16px 18px 12px;
+    }
+    .chat-title-wrap { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .chat-avatar { width: 32px; height: 32px; border-radius: 10px; background: linear-gradient(145deg,#EDF6FF,#D9EAFF); color: #0071E3; display: grid; place-items: center; flex: 0 0 auto; }
+    .chat-title-wrap .chat-title { margin: 0; font-size: 15px; font-weight: 600; color: var(--ink); letter-spacing: -0.008em; line-height: 1.2; }
+    .chat-title-wrap .chat-subtitle { margin: 0; font-size: 11.5px; color: var(--muted); line-height: 1.3; }
+    .chat-actions { display: flex; gap: 6px; }
+    .chat-icon-btn { width: 30px; height: 30px; border-radius: 8px; border: 1px solid rgba(0,0,0,0.06); background: #F5F5F7; color: var(--ink); font-size: 16px; line-height: 1; cursor: pointer; display: grid; place-items: center; transition: background 0.15s ease; }
+    .chat-icon-btn:hover { background: #EAECEF; }
+
+    .chat-messages { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 14px 16px 10px; display: flex; flex-direction: column; gap: 10px; }
+    .chat-message { display: flex; flex-direction: column; gap: 4px; max-width: 82%; }
+    .chat-message.bot { align-self: flex-start; }
+    .chat-message.user { align-self: flex-end; }
+    .chat-bubble { padding: 9px 13px; border-radius: 14px; font-size: 13.5px; line-height: 1.55; color: var(--ink); word-break: break-word; }
+    .chat-message.bot .chat-bubble { background: #F2F4F8; border: 1px solid rgba(0,113,227,0.08); color: var(--ink); }
+    .chat-message.bot .chat-bubble p { margin: 0 0 8px; }
+    .chat-message.bot .chat-bubble p:last-child { margin-bottom: 0; }
+    .chat-message.bot .chat-bubble .chat-heading { font-weight: 700; color: #0B2545; margin: 10px 0 4px; }
+    .chat-message.bot .chat-bubble .chat-heading:first-child { margin-top: 0; }
+    .chat-message.bot .chat-bubble ul,
+    .chat-message.bot .chat-bubble ol { margin: 4px 0 8px; padding-inline-start: 22px; list-style-position: outside; }
+    .chat-message.bot .chat-bubble ul { list-style-type: disc; }
+    .chat-message.bot .chat-bubble ol { list-style-type: decimal; }
+    .chat-message.bot .chat-bubble ul:last-child,
+    .chat-message.bot .chat-bubble ol:last-child { margin-bottom: 0; }
+    .chat-message.bot .chat-bubble li { margin: 3px 0; }
+    .chat-message.bot .chat-bubble strong { font-weight: 700; color: #0B2545; }
+    .chat-message.bot .chat-bubble code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; background: rgba(0,113,227,0.08); color: #005BB5; padding: 1px 5px; border-radius: 5px; }
+    .chat-message.user .chat-bubble { background: linear-gradient(145deg,#0071E3,#005BB5); color: #FFFFFF; white-space: pre-wrap; }
+    .chat-time { font-size: 10px; color: var(--muted); margin-top: 2px; }
+    .chat-message.bot .chat-time { margin-left: 2px; }
+    .chat-message.user .chat-time { margin-left: auto; }
+
+    .chat-chips { flex: 0 0 auto; display: flex; gap: 8px; padding: 6px 16px 4px; overflow-x: auto; scrollbar-width: none; }
+    .chat-chips::-webkit-scrollbar { display: none; }
+    .chat-chip { flex: 0 0 auto; padding: 6px 11px; border-radius: 999px; border: 1px solid rgba(0,113,227,0.12); background: #F5F7FA; color: #0066CC; font-size: 11.5px; font-weight: 500; cursor: pointer; white-space: nowrap; transition: background 0.15s ease, border-color 0.15s ease; }
+    .chat-chip:hover { background: #E7F0FF; border-color: rgba(0,113,227,0.35); }
+
+    .chat-input-area { flex: 0 0 auto; padding: 10px 16px 14px; border-top: 1px solid var(--hairline); background: var(--surface); }
+    .chat-input-wrap { position: relative; display: flex; align-items: flex-end; gap: 8px; }
+    .chat-input-wrap textarea { flex: 1 1 auto; min-height: 36px; max-height: 120px; padding: 8px 12px; border-radius: 14px; border: 1px solid rgba(0,0,0,0.08); background: #F5F5F7; color: var(--ink); font: inherit; font-size: 13.5px; resize: none; outline: none; transition: border-color 0.15s ease; }
+    .chat-input-wrap textarea:focus { border-color: var(--blue); }
+    .chat-send { width: 36px; height: 36px; border-radius: 12px; border: 0; background: var(--blue); color: #FFFFFF; cursor: pointer; flex: 0 0 auto; display: grid; place-items: center; transition: background 0.15s ease, transform 0.1s ease; }
+    .chat-send:disabled { opacity: 0.55; cursor: not-allowed; }
+    .chat-send:hover:not(:disabled) { background: #005BB5; }
+    .chat-send:active:not(:disabled) { transform: scale(0.95); }
+
+    .chat-typing { display: flex; align-items: center; gap: 8px; padding: 6px 0 4px; color: var(--muted); font-size: 11.5px; font-weight: 500; }
+    .chat-typing[hidden], .chat-error[hidden] { display: none; }
+    .chat-typing .dots { display: flex; gap: 3px; }
+    .chat-typing .dots span { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); opacity: 0.45; animation: chatDotBounce 1.4s ease-in-out infinite both; }
+    .chat-typing .dots span:nth-child(2) { animation-delay: 0.2s; }
+    .chat-typing .dots span:nth-child(3) { animation-delay: 0.4s; }
+    @keyframes chatDotBounce { 0%,80%,100%{transform:scale(0.8);opacity:0.5} 40%{transform:scale(1.2);opacity:1} }
+
+    .chat-error { margin: 6px 0 2px; font-size: 11.5px; color: #B42318; background: #FFECEB; border: 1px solid rgba(180,35,24,0.12); border-radius: 10px; padding: 7px 11px; }
+    .chat-clear { flex: 0 0 auto; margin: 6px 16px 4px; align-self: flex-start; background: transparent; border: 0; color: var(--muted); font-size: 11.5px; font-weight: 500; cursor: pointer; padding: 4px 8px; }
+    .chat-clear:hover { color: var(--ink); text-decoration: underline; }
+
+    .kiosk-control-card { margin-top: 16px; padding: 24px 26px; }
+    .kiosk-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 16px; border-bottom: 1px solid rgba(0,0,0,0.055); }
+    .kiosk-title-group { display: flex; align-items: center; gap: 10px; }
+    .kiosk-title { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: -0.012em; color: var(--ink); }
+    .kiosk-subtitle { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+    .pi-connect-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .pi-url-input { height: 32px; padding: 0 10px; border-radius: 9px; border: 1px solid rgba(0,0,0,0.1); background: #F5F5F7; color: var(--ink); font: inherit; font-size: 12px; width: 215px; outline: none; transition: border-color 0.15s ease; }
+    .pi-url-input:focus { border-color: var(--blue); background: #FFFFFF; }
+    .pi-pill { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 500; background: #F2F4F7; color: var(--muted); }
+    .pi-pill[data-live="true"] { background: rgba(52,199,89,0.12); color: #1D7A36; }
+    .pi-pill-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+
+    .kiosk-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; margin-top: 18px; }
+    .kiosk-box { padding: 18px 20px; border-radius: 18px; background: #FAFAFC; border: 1px solid rgba(0,0,0,0.045); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; }
+    .kiosk-box-top { display: flex; align-items: center; gap: 14px; }
+    .kiosk-box-title { margin: 0; font-size: 13.5px; font-weight: 600; color: var(--ink); }
+    .kiosk-box-ar { margin: 2px 0 0; font-size: 12px; color: var(--muted); text-align: left; }
+    .gate-pill { display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: 999px; font-size: 11.5px; font-weight: 600; white-space: nowrap; background: rgba(0,0,0,0.06); color: var(--ink); }
+    .gate-pill[data-state="OPEN"] { background: rgba(52,199,89,0.14); color: #1D7A36; }
+    .gate-pill[data-state="PARTIAL"] { background: rgba(255,159,10,0.16); color: #A45A00; }
+    .gate-pill[data-state="CLOSED"] { background: rgba(0,113,227,0.1); color: #0066CC; }
+
+    .pot-layout { display: flex; flex-wrap: wrap; align-items: center; gap: 24px; width: 100%; }
+    .pot-dial-wrap { position: relative; width: 124px; height: 124px; flex: 0 0 auto; display: grid; place-items: center; }
+    .pot-dial-wrap svg { width: 100%; height: 100%; overflow: visible; }
+    .pot-dial-arc { transition: stroke-dashoffset 0.18s ease, stroke 0.2s ease; }
+    .pot-dial-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; pointer-events: none; }
+    .pot-pct-val { font-size: 24px; font-weight: 700; letter-spacing: -0.02em; color: var(--ink); line-height: 1.05; font-variant-numeric: tabular-nums; }
+    .pot-deg-val { margin-top: 3px; font-size: 11px; font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+    .pot-controls { flex: 1 1 300px; min-width: 0; display: flex; flex-direction: column; gap: 14px; }
+    .pot-slider-wrap { display: flex; flex-direction: column; gap: 7px; }
+    .pot-slider {
+      --pot-pct: 0%;
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 10px;
+      border-radius: 999px;
+      background: linear-gradient(to right, var(--blue) 0%, var(--blue) var(--pot-pct), rgba(0,0,0,0.09) var(--pot-pct), rgba(0,0,0,0.09) 100%);
+      outline: none;
+      cursor: pointer;
+    }
+    .pot-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: #FFFFFF;
+      border: 2px solid var(--blue);
+      box-shadow: 0 3px 10px rgba(0,113,227,0.28);
+      cursor: grab;
+      transition: transform 0.12s ease;
+    }
+    .pot-slider::-webkit-slider-thumb:active { cursor: grabbing; transform: scale(1.1); }
+    .pot-slider::-moz-range-thumb {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: #FFFFFF;
+      border: 2px solid var(--blue);
+      box-shadow: 0 3px 10px rgba(0,113,227,0.28);
+      cursor: grab;
+    }
+    .pot-ticks { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+    .pot-presets { display: flex; flex-wrap: wrap; gap: 7px; }
+    .pot-preset { height: 30px; padding: 0 11px; border-radius: 999px; border: 1px solid rgba(0,0,0,0.08); background: #FFFFFF; color: var(--ink); font: inherit; font-size: 11.5px; font-weight: 500; cursor: pointer; transition: all 0.15s ease; }
+    .pot-preset:hover { background: #EEF4FF; border-color: rgba(0,113,227,0.3); color: var(--blue); }
+    .pot-preset[aria-pressed="true"] { background: var(--blue); border-color: transparent; color: #FFFFFF; }
+    .pot-jog-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-top: 10px; border-top: 1px solid rgba(0,0,0,0.05); }
+    .pot-jog-hint { width: 100%; margin: 0; font-size: 11.5px; color: var(--muted); }
+    .kiosk-btn-danger { color: #B42318; border-color: rgba(180,35,24,0.18); background: #FFF5F5; }
+    .kiosk-btn-danger:hover:not(:disabled) { background: #FFE6E6; }
+    .kiosk-btn.is-jogging { background: #0071E3; color: #FFFFFF; border-color: transparent; }
+
+    .kiosk-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .kiosk-btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 36px; padding: 0 15px; border-radius: 11px; border: 1px solid rgba(0,0,0,0.08); background: #FFFFFF; color: var(--ink); font: inherit; font-size: 12.5px; font-weight: 500; cursor: pointer; transition: background 0.16s ease, transform 0.12s ease, opacity 0.16s ease; }
+    .kiosk-btn:hover:not(:disabled) { background: #F0F2F6; }
+    .kiosk-btn:active:not(:disabled) { transform: scale(0.97); }
+    .kiosk-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .kiosk-btn-primary { background: var(--blue); border-color: transparent; color: #FFFFFF; box-shadow: 0 4px 12px rgba(0,113,227,0.22); }
+    .kiosk-btn-primary:hover:not(:disabled) { background: #0062C4; }
+    .kiosk-btn-subtle { height: 32px; padding: 0 12px; font-size: 12px; }
+    .kiosk-spinner { width: 14px; height: 14px; border: 2px solid currentColor; border-top-color: transparent; border-radius: 50%; animation: kioskSpin 0.65s linear infinite; }
+    .kiosk-spinner[hidden] { display: none; }
+    @keyframes kioskSpin { to { transform: rotate(360deg); } }
+
+    .action-toast { position: fixed; right: 24px; bottom: 28px; z-index: 1050; max-width: 340px; padding: 11px 16px; border-radius: 14px; background: rgba(29,29,31,0.92); color: #FFFFFF; font-size: 12.5px; font-weight: 500; box-shadow: 0 12px 28px rgba(0,0,0,0.18); backdrop-filter: blur(12px); }
+    .action-toast[data-tone="error"] { background: rgba(180,35,24,0.94); }
+    .action-toast[hidden] { display: none; }
+
+    @media (max-width: 899px) {
+      .pi-url-input { width: 100%; }
+    }
+
+    @media (max-width: 1023px) {
+      .hero-layout {
+        align-items: stretch;
+        flex-direction: column;
+        gap: 24px;
+      }
+
+      .quality-panel {
+        width: 100%;
+        min-width: 0;
+        padding-top: 22px;
+        padding-left: 0;
+        border-top: 1px solid rgba(0, 0, 0, 0.06);
+        border-left: 0;
+      }
+    }
+
+    @media (max-width: 899px) {
+      .sensor-grid {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 13px;
+        margin-top: 13px;
+      }
+
+      .sensor-card {
+        padding: 22px 22px 19px;
+      }
+
+      .chart-wrap {
+        height: 108px;
+      }
+    }
+
+    @media (max-width: 767px) {
+      .nav-inner {
+        align-items: stretch;
+        flex-direction: column;
+        gap: 12px;
+        min-height: 0;
+        padding: 13px 20px 12px;
+      }
+
+      .brand {
+        padding: 0 2px;
+      }
+
+      .segmented {
+        width: 100%;
+      }
+
+      .segment {
+        flex: 1 1 0;
+        padding-right: 5px;
+        padding-left: 5px;
+        font-size: 11px;
+      }
+
+      .page-shell {
+        padding: 21px 20px 32px;
+      }
+
+      .report-meta {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 8px;
+        margin-bottom: 15px;
+      }
+
+      .hero-card {
+        padding: 24px;
+      }
+
+      .hero-layout {
+        gap: 20px;
+      }
+
+      .hero-icon-badge {
+        width: 64px;
+        height: 64px;
+        border-radius: 18px;
+      }
+
+      .hero-icon-badge svg {
+        width: 30px;
+        height: 30px;
+      }
+
+      .hero-main {
+        gap: 17px;
+      }
+
+      .hero-title {
+        font-size: 29px;
+      }
+
+      .hero-subtitle {
+        font-size: 14px;
+        line-height: 1.55;
+      }
+
+      .page-footer {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 5px;
+        margin-top: 22px;
+      }
+
+      .chat-drawer { inset: auto auto 0 0; width: 100%; max-width: none; height: 60vh; max-height: none; border-radius: 0; border: 0; box-shadow: 0 -4px 24px rgba(0,0,0,0.1); }
+      .chat-drawer-panel { border-radius: 0; border: 0; }
+      .chat-fab { inset: auto auto 20px 14px; width: 50px; height: 50px; }
+    }
+
+    @media (max-width: 639px) {
+      .hero-main {
+        flex-direction: column;
+        gap: 17px;
+      }
+
+      .hero-pills {
+        margin-top: 17px;
+      }
+
+      .quality-panel {
+        gap: 14px;
+        padding-top: 18px;
+      }
+
+      .score-ring {
+        width: 94px;
+        height: 94px;
+      }
+
+      .score-value {
+        font-size: 24px;
+      }
+
+      .score-unit {
+        margin-top: 4px;
+      }
+
+      .quality-label {
+        font-size: 17px;
+      }
+
+      .warning-banner {
+        align-items: flex-start;
+        flex-wrap: wrap;
+        gap: 9px;
+        padding: 12px 13px;
+      }
+
+      .warning-copy {
+        flex-basis: calc(100% - 37px);
+      }
+
+      .warning-value {
+        display: none;
+      }
+
+      .chart-caption {
+        font-size: 10px;
+      }
+    }
+
+    @media (max-width: 380px) {
+      .brand-title {
+        font-size: 13px;
+      }
+
+      .segment {
+        font-size: 10.5px;
+      }
+
+      .hero-card {
+        padding: 21px;
+      }
+
+      .sensor-value {
+        font-size: 40px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html {
+        scroll-behavior: auto;
+      }
+
+      .live-dot {
+        animation: none;
+      }
+
+      .ring-progress,
+      .segment-glider,
+      .status-pill,
+      .quality-label {
+        transition-duration: 0.01ms !important;
+      }
+
+      .warning-shell,
+      .warning-shell.is-visible {
+        transition-duration: 0.01ms !important;
+      }
+      .chat-drawer-panel { transition-duration: 0.01ms !important; }
+      .chat-drawer-backdrop { transition-duration: 0.01ms !important; }
+      .chat-typing .dots span { animation: none; opacity: 1; }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="ambient-light" aria-hidden="true"></div>
+
+  <header class="site-header bg-white/80 backdrop-blur-md">
+    <div class="nav-inner">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+            <path d="M12 2.9c3.5 4.1 6.2 7.2 6.2 10.7a6.2 6.2 0 1 1-12.4 0C5.8 10.1 8.5 7 12 2.9Z" fill="currentColor"/>
+            <path d="M8.8 13.15c1.2 1.05 2.35 1.05 3.55 0 1.2-1.05 2.35-1.05 3.55 0" stroke="#0071E3" stroke-width="1.35" stroke-linecap="round"/>
+          </svg>
+        </span>
+        <span class="brand-title">Smart Water Quality Analysis</span>
+      </div>
+
+      <div class="segmented" id="stateSwitch" role="group" aria-label="Preview water quality states">
+        <span class="segment-glider" id="segmentGlider" aria-hidden="true"></span>
+        <button class="segment" type="button" data-state="optimal" aria-pressed="true">Optimal</button>
+        <button class="segment" type="button" data-state="threeStage" aria-pressed="false">3-Stage</button>
+        <button class="segment" type="button" data-state="fiveStage" aria-pressed="false">5-Stage</button>
+        <button class="segment" type="button" data-state="sevenStage" aria-pressed="false">7-Stage RO</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="page-shell">
+    <div class="report-meta">
+      <div class="report-location">
+        <span>V1-Aboelazz</span>
+        <span class="meta-divider" aria-hidden="true"></span>
+        <span>Sensor kit WQ-V1 TEST</span>
+      </div>
+      <div class="live-status">
+        <span class="live-dot" aria-hidden="true"></span>
+        <span>Live sampling</span>
+        <span class="live-divider" aria-hidden="true"></span>
+        <strong>Updated just now</strong>
+      </div>
+    </div>
+
+    <section class="card hero-card" aria-labelledby="recommendationTitle">
+      <div class="hero-layout">
+        <div class="hero-main">
+          <div class="hero-icon-badge" aria-hidden="true">
+            <svg width="38" height="38" viewBox="0 0 40 40" fill="none">
+              <path d="M20 4.75c5.47 6.53 9.75 11.63 9.75 17.15a9.75 9.75 0 0 1-19.5 0c0-5.52 4.28-10.62 9.75-17.15Z" fill="#FFFFFF" stroke="#C7DFF9" stroke-width="1"/>
+              <path d="M14.55 20.4h10.9M15.8 24.15h8.4M17.1 27.9h5.8" stroke="#0071E3" stroke-width="1.8" stroke-linecap="round"/>
+            </svg>
+          </div>
+
+          <div class="hero-copy" id="heroCopy">
+            <div class="recommendation-label">
+              <span class="recommendation-marker" aria-hidden="true"></span>
+              <span>Recommended for your water</span>
+            </div>
+            <h1 class="hero-title" id="recommendationTitle">Your water quality is optimal</h1>
+            <p class="hero-subtitle" id="recommendationSubtitle">All three indicators are within healthy drinking-water ranges. Keep your current filter on schedule and retest in 30 days.</p>
+
+            <div class="hero-pills">
+              <span class="confidence-pill">
+                <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                  <path d="M8 1.55l.88 2.7c.17.54.59.96 1.13 1.13l2.7.88-2.7.88c-.54.17-.96.59-1.13 1.13L8 10.97l-.88-2.7a1.74 1.74 0 0 0-1.13-1.13l-2.7-.88 2.7-.88c.54-.17.96-.59 1.13-1.13L8 1.55Z" fill="currentColor"/>
+                  <path d="M12.85 10.6l.38 1.17c.08.24.26.42.5.5l1.17.38-1.17.38c-.24.08-.42.26-.5.5l-.38 1.17-.38-1.17a.79.79 0 0 0-.5-.5l-1.17-.38 1.17-.38c.24-.08.42-.26.5-.5l.38-1.17Z" fill="currentColor" opacity=".62"/>
+                </svg>
+                <span id="confidenceText">AI Confidence: 98%</span>
+              </span>
+              <span class="quiet-chip">Household drinking water</span>
+            </div>
+          </div>
+        </div>
+
+        <aside class="quality-panel" aria-label="Overall water quality score">
+          <div class="score-ring">
+            <svg viewBox="0 0 120 120" aria-hidden="true">
+              <circle cx="60" cy="60" r="50" fill="none" stroke="#EFEFF2" stroke-width="7"/>
+              <circle
+                id="scoreRing"
+                class="ring-progress"
+                cx="60"
+                cy="60"
+                r="50"
+                fill="none"
+                stroke="#34C759"
+                stroke-width="7"
+                stroke-linecap="round"
+                stroke-dasharray="314.159"
+                stroke-dashoffset="12.566"
+              />
+            </svg>
+            <div class="score-center">
+              <span class="score-value" id="scoreValue">96</span>
+              <span class="score-unit">out of 100</span>
+            </div>
+          </div>
+          <div>
+            <p class="text-[11px] font-medium tracking-[-0.005em] text-muted">Water quality</p>
+            <p class="quality-label" id="qualityLabel" style="color:#34C759">Excellent</p>
+            <p class="quality-caption">Based on 3 sensors</p>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <div class="warning-shell" id="phWarning" aria-hidden="true">
+      <div class="warning-inner">
+        <div class="warning-banner" role="status" aria-live="polite">
+          <span class="warning-icon" aria-hidden="true">
+            <svg width="15" height="15" viewBox="0 0 20 20" fill="none">
+              <path d="M10 2.8 18 17H2L10 2.8Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+              <path d="M10 7.2v4.1M10 14.15h.01" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+            </svg>
+          </span>
+          <p class="warning-copy"><strong>Note:</strong> pH level is outside the normal range — standard household filters do not adjust pH.</p>
+          <span class="warning-value"><span id="warningPhValue">8.7</span> pH</span>
+        </div>
+      </div>
+    </div>
+
+    <section class="sensor-grid" aria-label="Sensor readings">
+      <article class="card sensor-card" style="--sensor-accent:#0071E3; --sensor-halo:rgba(0,113,227,.09)">
+        <div class="sensor-head">
+          <div class="sensor-title-wrap">
+            <span class="sensor-dot" aria-hidden="true"></span>
+            <h2 class="sensor-title">Total Dissolved Solids</h2>
+          </div>
+          <span class="status-pill" id="tdsStatus" data-tone="optimal">
+            <span class="status-dot" aria-hidden="true"></span>
+            <span class="status-text">Optimal</span>
+          </span>
+        </div>
+
+        <div class="sensor-reading">
+          <span class="sensor-value" id="tdsValue">184</span>
+          <span class="sensor-unit">ppm</span>
+        </div>
+        <div class="sensor-average">
+          <span>24h average</span>
+          <strong id="tdsAvg">184</strong>
+          <span>ppm</span>
+        </div>
+
+        <div class="chart-wrap">
+          <canvas id="tdsChart" role="img" aria-label="TDS trend over the past 24 hours"></canvas>
+        </div>
+        <div class="chart-caption">
+          <span>Past 24 hours</span>
+          <span>Ideal 50–599 ppm</span>
+        </div>
+      </article>
+
+      <article class="card sensor-card" style="--sensor-accent:#34C759; --sensor-halo:rgba(52,199,89,.1)">
+        <div class="sensor-head">
+          <div class="sensor-title-wrap">
+            <span class="sensor-dot" aria-hidden="true"></span>
+            <h2 class="sensor-title">Acidity / Alkalinity</h2>
+          </div>
+          <span class="status-pill" id="phStatus" data-tone="optimal">
+            <span class="status-dot" aria-hidden="true"></span>
+            <span class="status-text">Optimal</span>
+          </span>
+        </div>
+
+        <div class="sensor-reading">
+          <span class="sensor-value" id="phValue">7.2</span>
+          <span class="sensor-unit">pH</span>
+        </div>
+        <div class="sensor-average">
+          <span>24h average</span>
+          <strong id="phAvg">7.2</strong>
+          <span>pH</span>
+        </div>
+
+        <div class="chart-wrap">
+          <canvas id="phChart" role="img" aria-label="pH trend over the past 24 hours"></canvas>
+        </div>
+        <div class="chart-caption">
+          <span>Past 24 hours</span>
+          <span>Ideal 6.5–8.5 pH</span>
+        </div>
+      </article>
+
+      <article class="card sensor-card" style="--sensor-accent:#FF9F0A; --sensor-halo:rgba(255,159,10,.1)">
+        <div class="sensor-head">
+          <div class="sensor-title-wrap">
+            <span class="sensor-dot" aria-hidden="true"></span>
+            <h2 class="sensor-title">Water Cloudiness</h2>
+          </div>
+          <span class="status-pill" id="turbidityStatus" data-tone="optimal">
+            <span class="status-dot" aria-hidden="true"></span>
+            <span class="status-text">Optimal</span>
+          </span>
+        </div>
+
+        <div class="sensor-reading">
+          <span class="sensor-value" id="turbidityValue">0.4</span>
+          <span class="sensor-unit">NTU</span>
+        </div>
+        <div class="sensor-average">
+          <span>24h average</span>
+          <strong id="turbidityAvg">0.5</strong>
+          <span>NTU</span>
+        </div>
+
+        <div class="chart-wrap">
+          <canvas id="turbidityChart" role="img" aria-label="Turbidity trend over the past 24 hours"></canvas>
+        </div>
+        <div class="chart-caption">
+          <span>Past 24 hours</span>
+          <span>Ideal ≤1.0 NTU</span>
+        </div>
+      </article>
+    </section>
+
+    <section class="card kiosk-control-card" aria-label="Raspberry Pi 4 Kiosk Controls">
+      <div class="kiosk-header">
+        <div class="kiosk-title-group">
+          <div>
+            <h2 class="kiosk-title">Raspberry Pi 4 &amp; Sample Gate Control</h2>
+            <p class="kiosk-subtitle">Raspberry Pi 4 · GPIO 18 (360° Servo) · ADS1115 (A0 TDS, A1 pH, A2 Turbidity) · 16x2 I2C LCD</p>
+          </div>
+        </div>
+        <div class="pi-connect-row">
+          <span class="pi-pill" id="piConnectionPill" data-live="false">
+            <span class="pi-pill-dot" aria-hidden="true"></span>
+            <span id="piConnectionText">Searching for Pi 4...</span>
+          </span>
+          <input class="pi-url-input" id="piUrlInput" type="url" placeholder="https://your-pi-tunnel.example.com" aria-label="Raspberry Pi 4 API URL" />
+          <button class="kiosk-btn kiosk-btn-subtle" id="piConnectBtn" type="button">Connect</button>
+        </div>
+      </div>
+
+      <div class="kiosk-grid">
+        <div class="kiosk-box" style="flex-direction: column; align-items: stretch;">
+          <div class="kiosk-box-top" style="justify-content: space-between; width: 100%;">
+            <div>
+              <h3 class="kiosk-box-title">Sample Gate Potentiometer Control (360° Servo)</h3>
+              <p class="kiosk-box-ar" dir="rtl">التحكم التدريجي في بوابة العينة (مثل البوتنشميتر — أي فتحة من 0% إلى 100%)</p>
+            </div>
+            <div style="display:flex; align-items:center; gap:8px;">
+              <span class="kiosk-spinner" id="gateSpinner" hidden aria-hidden="true" style="color: var(--blue);"></span>
+              <span class="gate-pill" id="gateStatusPill" data-state="CLOSED">CLOSED · 0%</span>
+            </div>
+          </div>
+
+          <div class="pot-layout">
+            <div class="pot-dial-wrap" aria-hidden="true">
+              <svg viewBox="0 0 120 120">
+                <circle cx="60" cy="60" r="48" fill="none" stroke="rgba(0,0,0,0.08)" stroke-width="10" stroke-linecap="round" stroke-dasharray="226.19 301.59" transform="rotate(135 60 60)"/>
+                <circle id="gateDialArc" class="pot-dial-arc" cx="60" cy="60" r="48" fill="none" stroke="#0071E3" stroke-width="10" stroke-linecap="round" stroke-dasharray="226.19 301.59" stroke-dashoffset="226.19" transform="rotate(135 60 60)"/>
+              </svg>
+              <div class="pot-dial-center">
+                <span class="pot-pct-val" id="gatePctLabel">0%</span>
+                <span class="pot-deg-val" id="gateAngleLabel">0° / 360°</span>
+              </div>
+            </div>
+
+            <div class="pot-controls">
+              <div class="pot-slider-wrap">
+                <input class="pot-slider" id="gateSlider" type="range" min="0" max="100" step="1" value="0" aria-label="Sample gate opening percentage" />
+                <div class="pot-ticks">
+                  <span>0% مغلقة</span>
+                  <span>25%</span>
+                  <span>50% نص فتحة</span>
+                  <span>75%</span>
+                  <span>100% مفتوحة</span>
+                </div>
+              </div>
+
+              <div class="pot-presets" role="group" aria-label="Quick gate positions">
+                <button class="pot-preset" type="button" data-pos="0" aria-pressed="true">0% مغلقة</button>
+                <button class="pot-preset" type="button" data-pos="25" aria-pressed="false">25%</button>
+                <button class="pot-preset" type="button" data-pos="50" aria-pressed="false">50% نص فتحة</button>
+                <button class="pot-preset" type="button" data-pos="75" aria-pressed="false">75%</button>
+                <button class="pot-preset" type="button" data-pos="100" aria-pressed="false">100% مفتوحة</button>
+              </div>
+
+              <div class="pot-jog-row">
+                <p class="pot-jog-hint" dir="rtl">أو اتحكم يدويًا في لف السيرفو 360° بالضغط المستمر حتى يصل للفتحة المطلوبة:</p>
+                <button class="kiosk-btn kiosk-btn-subtle" id="gateJogCloseBtn" type="button">◀ لف للإغلاق (اضغط مطولاً)</button>
+                <button class="kiosk-btn kiosk-btn-subtle kiosk-btn-danger" id="gateJogStopBtn" type="button">■ إيقاف</button>
+                <button class="kiosk-btn kiosk-btn-subtle kiosk-btn-primary" id="gateJogOpenBtn" type="button">لف للفتح (اضغط مطولاً) ▶</button>
+                <button class="kiosk-btn kiosk-btn-subtle" id="gateZeroBtn" type="button" title="Mark current physical position as 0% closed">تعيين الوضع الحالي 0%</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <footer class="page-footer">
+      <p>Demo preview — sample readings for illustration only.</p>
+      <p>Thresholds follow common drinking-water guidance.</p>
+    </footer>
+
+    <p class="sr-only" id="srSummary" aria-live="polite">Optimal sample. TDS 184 ppm, pH 7.2, turbidity 0.4 NTU. Water quality excellent. AI confidence 98 percent.</p>
+  </main>
+
+  <div class="action-toast" id="actionToast" role="status" aria-live="polite" hidden></div>
+
+  <button class="chat-fab" id="chatFab" aria-label="Open AI Water Expert Chat" title="AI Water Expert">
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+    <span class="chat-badge" id="chatBadge">0</span>
+  </button>
+
+  <div class="chat-drawer" id="chatDrawer" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="chatTitle">
+    <div class="chat-drawer-backdrop" id="chatBackdrop" aria-hidden="true"></div>
+    <div class="chat-drawer-panel">
+      <div class="chat-header">
+        <div class="chat-title-wrap">
+          <span class="chat-avatar" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0071E3" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20a7 7 0 0 0 7-7h-4a7 7 0 0 0-7 7z"/><path d="M9 11a3 3 0 0 1 3-3h0a3 3 0 0 1 3 3z"/></svg>
+          </span>
+          <h2 id="chatTitle" class="chat-title">AI Water Expert</h2>
+          <p class="chat-subtitle">Bilingual water quality assistant</p>
+        </div>
+        <div class="chat-actions">
+          <button class="chat-icon-btn" id="chatMinimize" aria-label="Minimize chat" title="Minimize">−</button>
+          <button class="chat-icon-btn" id="chatClose" aria-label="Close chat" title="Close">×</button>
+        </div>
+      </div>
+      <div class="chat-messages" id="chatMessages" aria-live="polite">
+        <div class="chat-message bot" dir="ltr">
+          <div class="chat-bubble">Hello! I'm your AI Water Expert. Ask me about TDS, pH, turbidity, filtration stages, or how to interpret your current water readings — in English or Arabic.</div>
+          <div class="chat-time">Just now</div>
+        </div>
+      </div>
+      <div class="chat-chips" id="chatChips"></div>
+      <div class="chat-input-area">
+        <div class="chat-input-wrap">
+          <textarea id="chatInput" rows="1" placeholder="Ask about water quality (English or Arabic)..." aria-label="Your message"></textarea>
+          <button class="chat-send" id="chatSend" aria-label="Send message" title="Send">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+          </button>
+        </div>
+        <div class="chat-typing" id="chatTyping" hidden aria-hidden="true" role="status" aria-live="polite">
+          <span>AI is typing</span>
+          <span class="dots"><span></span><span></span><span></span></span>
+        </div>
+        <div class="chat-error" id="chatError" hidden aria-live="polite" aria-hidden="true"></div>
+      </div>
+      <button class="chat-clear" id="chatClear" aria-label="Clear chat">Clear Chat</button>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const ringCircumference = 2 * Math.PI * 50;
+
+      const samples = {
+        optimal: {
+          headline: 'Your water quality is optimal',
+          subtitle: 'All three indicators are within healthy drinking-water ranges. Keep your current filter on schedule and retest in 30 days.',
+          confidence: 98,
+          score: 96,
+          tds: { value: 184, trend: [191, 188, 185, 187, 181, 179, 183, 186, 182, 180, 183, 184] },
+          ph: { value: 7.2, trend: [7.1, 7.2, 7.15, 7.18, 7.12, 7.2, 7.22, 7.18, 7.16, 7.21, 7.19, 7.2] },
+          turbidity: { value: 0.4, trend: [0.6, 0.55, 0.5, 0.52, 0.45, 0.48, 0.42, 0.46, 0.41, 0.39, 0.42, 0.4] }
+        },
+        threeStage: {
+          headline: '3-Stage Filter Recommended',
+          subtitle: 'To reduce fine sediment and improve taste. pH and dissolved solids are in range, while turbidity is slightly elevated.',
+          confidence: 92,
+          score: 83,
+          tds: { value: 486, trend: [502, 498, 487, 493, 480, 475, 482, 489, 478, 486, 490, 486] },
+          ph: { value: 6.8, trend: [6.7, 6.8, 6.75, 6.72, 6.79, 6.82, 6.78, 6.76, 6.8, 6.77, 6.79, 6.8] },
+          turbidity: { value: 2.6, trend: [2.1, 2.2, 2.4, 2.3, 2.6, 2.5, 2.7, 2.6, 2.5, 2.8, 2.7, 2.6] }
+        },
+        fiveStage: {
+          headline: '5-Stage Filter Recommended',
+          subtitle: 'To remove moderate turbidity and improve water clarity. Added carbon stages help polish taste and reduce odor.',
+          confidence: 94,
+          score: 65,
+          tds: { value: 548, trend: [598, 580, 565, 572, 558, 551, 562, 544, 557, 550, 545, 548] },
+          ph: { value: 8.7, trend: [8.3, 8.35, 8.4, 8.5, 8.55, 8.6, 8.65, 8.58, 8.68, 8.72, 8.66, 8.7] },
+          turbidity: { value: 3.9, trend: [2.8, 3.0, 3.2, 3.1, 3.4, 3.5, 3.6, 3.8, 3.7, 4.0, 3.8, 3.9] }
+        },
+        sevenStage: {
+          headline: '7-Stage RO System Recommended',
+          subtitle: 'To lower high dissolved solids and sediment, and restore clear drinking water. Reverse osmosis suits this water profile.',
+          confidence: 97,
+          score: 38,
+          tds: { value: 1180, trend: [1040, 1068, 1092, 1085, 1114, 1132, 1108, 1156, 1168, 1152, 1174, 1180] },
+          ph: { value: 6.1, trend: [6.35, 6.32, 6.28, 6.3, 6.24, 6.22, 6.26, 6.18, 6.2, 6.16, 6.12, 6.1] },
+          turbidity: { value: 8.4, trend: [6.2, 6.6, 6.9, 7.2, 7.5, 7.4, 7.7, 7.9, 8.0, 8.2, 8.1, 8.4] }
+        }
+      };
+
+      const el = {
+        switch: document.getElementById('stateSwitch'),
+        glider: document.getElementById('segmentGlider'),
+        heroCopy: document.getElementById('heroCopy'),
+        headline: document.getElementById('recommendationTitle'),
+        subtitle: document.getElementById('recommendationSubtitle'),
+        confidence: document.getElementById('confidenceText'),
+        score: document.getElementById('scoreValue'),
+        scoreRing: document.getElementById('scoreRing'),
+        quality: document.getElementById('qualityLabel'),
+        warning: document.getElementById('phWarning'),
+        warningPh: document.getElementById('warningPhValue'),
+        srSummary: document.getElementById('srSummary')
+      };
+
+      const numberAnimations = new WeakMap();
+      const chartInstances = {};
+
+      function formatNumber(value, decimals = 0) {
+        if (decimals > 0) return Number(value).toFixed(decimals);
+        return Math.round(value).toLocaleString('en-US');
+      }
+
+      function animateNumber(node, target, decimals = 0) {
+        if (!node) return;
+
+        if (numberAnimations.has(node)) {
+          cancelAnimationFrame(numberAnimations.get(node));
+          numberAnimations.delete(node);
+        }
+
+        const from = Number(String(node.textContent).replace(/,/g, '')) || 0;
+
+        if (reduceMotion || Math.abs(from - target) < 0.001) {
+          node.textContent = formatNumber(target, decimals);
+          return;
+        }
+
+        const start = performance.now();
+        const duration = 560;
+
+        const tick = (now) => {
+          const progress = Math.min((now - start) / duration, 1);
+          const eased = 1 - Math.pow(1 - progress, 3);
+          node.textContent = formatNumber(from + (target - from) * eased, decimals);
+
+          if (progress < 1) {
+            numberAnimations.set(node, requestAnimationFrame(tick));
+          } else {
+            node.textContent = formatNumber(target, decimals);
+            numberAnimations.delete(node);
+          }
+        };
+
+        numberAnimations.set(node, requestAnimationFrame(tick));
+      }
+
+      function average(values) {
+        return values.reduce((sum, value) => sum + value, 0) / values.length;
+      }
+
+      function tdsStatus(value) {
+        if (value < 50) return { label: 'Low', tone: 'caution' };
+        if (value < 600) return { label: 'Optimal', tone: 'optimal' };
+        return { label: 'High', tone: 'alert' };
+      }
+
+      function phStatus(value) {
+        if (value < 6.5) return { label: 'Low / Acidic', tone: 'caution' };
+        if (value <= 8.5) return { label: 'Optimal', tone: 'optimal' };
+        return { label: 'High / Alkaline', tone: 'alert' };
+      }
+
+      function turbidityStatus(value) {
+        if (value <= 1.0) return { label: 'Optimal', tone: 'optimal' };
+        if (value <= 5.0) return { label: 'Moderate', tone: 'caution' };
+        return { label: 'High', tone: 'alert' };
+      }
+
+      function qualityMeta(score) {
+        if (score >= 90) return { label: 'Excellent', color: '#34C759', textColor: '#1D7A36' };
+        if (score >= 75) return { label: 'Good', color: '#0071E3', textColor: '#0066CC' };
+        if (score >= 50) return { label: 'Fair', color: '#FF9F0A', textColor: '#A45A00' };
+        return { label: 'Needs attention', color: '#FF3B30', textColor: '#B42318' };
+      }
+
+      function hexToRgba(hex, alpha) {
+        const value = hex.replace('#', '');
+        const bigint = parseInt(value, 16);
+        const r = (bigint >> 16) & 255;
+        const g = (bigint >> 8) & 255;
+        const b = bigint & 255;
+        return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+      }
+
+      function makeChart(canvasId, accent, data) {
+        const canvas = document.getElementById(canvasId);
+        if (!canvas || typeof Chart === 'undefined') return null;
+
+        return new Chart(canvas, {
+          type: 'line',
+          data: {
+            labels: data.map((_, index) => index),
+            datasets: [{
+              data: data.slice(),
+              borderColor: accent,
+              backgroundColor: (context) => {
+                const chart = context.chart;
+                const { ctx, chartArea } = chart;
+                if (!chartArea) return hexToRgba(accent, 0.1);
+
+                const gradient = ctx.createLinearGradient(0, chartArea.top, 0, chartArea.bottom);
+                gradient.addColorStop(0, hexToRgba(accent, 0.18));
+                gradient.addColorStop(0.72, hexToRgba(accent, 0.035));
+                gradient.addColorStop(1, hexToRgba(accent, 0));
+                return gradient;
+              },
+              borderWidth: 2.5,
+              fill: true,
+              tension: 0.4,
+              pointRadius: 0,
+              pointHoverRadius: 0,
+              borderCapStyle: 'round',
+              borderJoinStyle: 'round'
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            animation: {
+              duration: reduceMotion ? 0 : 700,
+              easing: 'easeOutQuart'
+            },
+            layout: {
+              padding: { top: 7, right: 1, bottom: 0, left: 1 }
+            },
+            interaction: {
+              intersect: false,
+              mode: 'index'
+            },
+            plugins: {
+              legend: { display: false },
+              tooltip: { enabled: false }
+            },
+            scales: {
+              x: {
+                display: false,
+                grid: { display: false },
+                border: { display: false }
+              },
+              y: {
+                display: false,
+                grace: '28%',
+                grid: { display: false },
+                border: { display: false }
+              }
+            }
+          }
+        });
+      }
+
+      function setStatus(node, status) {
+        if (!node) return;
+        node.dataset.tone = status.tone;
+        const text = node.querySelector('.status-text');
+        if (text) text.textContent = status.label;
+      }
+
+      function updateSensor(key, reading, decimals, statusFn) {
+        const valueNode = document.getElementById(`${key}Value`);
+        const avgNode = document.getElementById(`${key}Avg`);
+        const statusNode = document.getElementById(`${key}Status`);
+
+        animateNumber(valueNode, reading.value, decimals);
+        if (avgNode) avgNode.textContent = formatNumber(average(reading.trend), decimals);
+        setStatus(statusNode, statusFn(reading.value));
+
+        const chart = chartInstances[key];
+        if (chart) {
+          chart.data.datasets[0].data = reading.trend.slice();
+          chart.update();
+        }
+      }
+
+      function playHeroTransition() {
+        if (reduceMotion || !el.heroCopy || !el.heroCopy.animate) return;
+        el.heroCopy.getAnimations().forEach((animation) => animation.cancel());
+        el.heroCopy.animate(
+          [
+            { opacity: 0.55, transform: 'translateY(3px)' },
+            { opacity: 1, transform: 'translateY(0)' }
+          ],
+          {
+            duration: 380,
+            easing: 'cubic-bezier(0.22, 1, 0.36, 1)'
+          }
+        );
+      }
+
+      function updateWarning(phValue) {
+        const visible = phValue < 6.5 || phValue > 8.5;
+        el.warning.classList.toggle('is-visible', visible);
+        el.warning.setAttribute('aria-hidden', String(!visible));
+        el.warningPh.textContent = Number(phValue).toFixed(1);
+      }
+
+      function renderState(key) {
+        const state = samples[key];
+        if (!state) return;
+
+        const meta = qualityMeta(state.score);
+
+        el.headline.textContent = state.headline;
+        el.subtitle.textContent = state.subtitle;
+        el.confidence.textContent = `AI Confidence: ${state.confidence}%`;
+
+        animateNumber(el.score, state.score, 0);
+        el.scoreRing.style.stroke = meta.color;
+        el.scoreRing.style.strokeDashoffset = String(ringCircumference * (1 - state.score / 100));
+
+        el.quality.textContent = meta.label;
+        el.quality.style.color = meta.textColor;
+
+        updateWarning(state.ph.value);
+
+        updateSensor('tds', state.tds, 0, tdsStatus);
+        updateSensor('ph', state.ph, 1, phStatus);
+        updateSensor('turbidity', state.turbidity, 1, turbidityStatus);
+
+        const stateName = {
+          optimal: 'Optimal',
+          threeStage: '3-stage',
+          fiveStage: '5-stage',
+          sevenStage: '7-stage reverse osmosis'
+        }[key];
+
+        el.srSummary.textContent = `${stateName} sample. TDS ${formatNumber(state.tds.value)} ppm, pH ${state.ph.value.toFixed(1)}, turbidity ${state.turbidity.value.toFixed(1)} NTU. Water quality ${meta.label.toLowerCase()}. AI confidence ${state.confidence} percent.`;
+
+        playHeroTransition();
+      }
+
+      function positionGlider(animate) {
+        const active = el.switch.querySelector('[aria-pressed="true"]');
+        if (!active) return;
+
+        if (!animate) {
+          el.glider.style.transition = 'none';
+        }
+
+        el.glider.style.width = `${active.offsetWidth}px`;
+        el.glider.style.transform = `translateX(${active.offsetLeft}px)`;
+
+        if (!animate) {
+          requestAnimationFrame(() => {
+            el.glider.style.transition = '';
+          });
+        }
+      }
+
+      function selectState(key, moveFocus = false) {
+        if (!samples[key]) return;
+
+        el.switch.querySelectorAll('.segment').forEach((button) => {
+          const selected = button.dataset.state === key;
+          button.setAttribute('aria-pressed', String(selected));
+          if (moveFocus && selected) button.focus({ preventScroll: true });
+        });
+
+        positionGlider(true);
+        renderState(key);
+      }
+
+      el.switch.querySelectorAll('.segment').forEach((button) => {
+        button.addEventListener('click', () => {
+          selectState(button.dataset.state);
+        });
+      });
+
+      el.switch.addEventListener('keydown', (event) => {
+        if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+
+        const buttons = Array.from(el.switch.querySelectorAll('.segment'));
+        const currentIndex = buttons.indexOf(document.activeElement);
+        if (currentIndex === -1) return;
+
+        event.preventDefault();
+
+        let nextIndex = currentIndex;
+        if (event.key === 'ArrowRight') nextIndex = (currentIndex + 1) % buttons.length;
+        if (event.key === 'ArrowLeft') nextIndex = (currentIndex - 1 + buttons.length) % buttons.length;
+        if (event.key === 'Home') nextIndex = 0;
+        if (event.key === 'End') nextIndex = buttons.length - 1;
+
+        selectState(buttons[nextIndex].dataset.state, true);
+      });
+
+      chartInstances.tds = makeChart('tdsChart', '#0071E3', samples.optimal.tds.trend);
+      chartInstances.ph = makeChart('phChart', '#34C759', samples.optimal.ph.trend);
+      chartInstances.turbidity = makeChart('turbidityChart', '#FF9F0A', samples.optimal.turbidity.trend);
+
+      const piEls = {
+        pill: document.getElementById('piConnectionPill'),
+        pillText: document.getElementById('piConnectionText'),
+        urlInput: document.getElementById('piUrlInput'),
+        connectBtn: document.getElementById('piConnectBtn'),
+        gatePill: document.getElementById('gateStatusPill'),
+        gateSpinner: document.getElementById('gateSpinner'),
+        gateDialArc: document.getElementById('gateDialArc'),
+        gatePctLabel: document.getElementById('gatePctLabel'),
+        gateAngleLabel: document.getElementById('gateAngleLabel'),
+        gateSlider: document.getElementById('gateSlider'),
+        gatePresets: Array.from(document.querySelectorAll('.pot-preset')),
+        jogCloseBtn: document.getElementById('gateJogCloseBtn'),
+        jogStopBtn: document.getElementById('gateJogStopBtn'),
+        jogOpenBtn: document.getElementById('gateJogOpenBtn'),
+        zeroBtn: document.getElementById('gateZeroBtn'),
+        toast: document.getElementById('actionToast'),
+        liveStamp: document.querySelector('.live-status strong')
+      };
+
+      const DIAL_ARC_LEN = 226.19;
+      const kioskRuntime = {
+        apiUrl: '',
+        live: false,
+        gateState: 'CLOSED',
+        gatePosition: 0,
+        source: 'preview',
+        ws: null,
+        reconnectTimer: null,
+        toastTimer: null
+      };
+      window.__waterKioskState = kioskRuntime;
+
+      function showToast(msg, tone = 'info') {
+        if (!piEls.toast) return;
+        piEls.toast.textContent = msg;
+        piEls.toast.dataset.tone = tone;
+        piEls.toast.hidden = false;
+        clearTimeout(kioskRuntime.toastTimer);
+        kioskRuntime.toastTimer = setTimeout(() => { piEls.toast.hidden = true; }, 3400);
+      }
+
+      function renderGatePosition(positionPct, stateStr) {
+        const pct = Math.max(0, Math.min(100, Math.round(Number(positionPct) || 0)));
+        const st = stateStr
+          ? String(stateStr).toUpperCase()
+          : (pct <= 1 ? 'CLOSED' : (pct >= 99 ? 'OPEN' : 'PARTIAL'));
+        const deg = Math.round((pct / 100) * 360);
+
+        kioskRuntime.gatePosition = pct;
+        kioskRuntime.gateState = st;
+
+        if (piEls.gateSlider) {
+          piEls.gateSlider.value = String(pct);
+          piEls.gateSlider.style.setProperty('--pot-pct', `${pct}%`);
+        }
+        if (piEls.gateDialArc) {
+          piEls.gateDialArc.style.strokeDashoffset = String(DIAL_ARC_LEN * (1 - pct / 100));
+          piEls.gateDialArc.style.stroke = st === 'OPEN' ? '#34C759' : (st === 'PARTIAL' ? '#FF9F0A' : '#0071E3');
+        }
+        if (piEls.gatePctLabel) piEls.gatePctLabel.textContent = `${pct}%`;
+        if (piEls.gateAngleLabel) piEls.gateAngleLabel.textContent = `${deg}° / 360°`;
+
+        if (piEls.gatePill) {
+          piEls.gatePill.dataset.state = st;
+          if (st === 'OPEN') piEls.gatePill.textContent = `OPEN · ${pct}% (مفتوحة)`;
+          else if (st === 'PARTIAL') piEls.gatePill.textContent = `PARTIAL · ${pct}% (فتحة جزئية)`;
+          else piEls.gatePill.textContent = `CLOSED · ${pct}% (مغلقة)`;
+        }
+
+        piEls.gatePresets.forEach((btn) => {
+          btn.setAttribute('aria-pressed', String(Number(btn.dataset.pos) === pct));
+        });
+      }
+
+      function recommendationCopy(label) {
+        switch (label) {
+          case '7-Stage RO':
+            return {
+              headline: '7-Stage RO System Recommended',
+              subtitle: 'High dissolved solids detected per Decree 458/2007. Reverse osmosis + UV + remineralization is recommended.'
+            };
+          case '5-Stage':
+            return {
+              headline: '5-Stage Filter Recommended',
+              subtitle: 'Elevated turbidity detected. Multi-stage sediment, carbon, and RO filtration will restore water clarity.'
+            };
+          case '3-Stage':
+            return {
+              headline: '3-Stage Filter Recommended',
+              subtitle: 'Moderate turbidity detected. PP sediment and dual carbon stages will polish clarity, taste, and odor.'
+            };
+          default:
+            return {
+              headline: 'Your water quality is optimal',
+              subtitle: 'All three indicators are within healthy drinking-water ranges (Decree 458/2007 & WHO).'
+            };
+        }
+      }
+
+      function applyPiTelemetry(data) {
+        if (!data || typeof data.tds !== 'number') return;
+        kioskRuntime.live = true;
+        kioskRuntime.source = 'pi-live';
+        if (piEls.pill) piEls.pill.dataset.live = 'true';
+        if (piEls.pillText) {
+          piEls.pillText.textContent = data.hardware_mode === 'live' ? 'Live Pi 4 Connected' : 'Pi 4 API Connected (Sim)';
+        }
+        if (piEls.liveStamp) {
+          piEls.liveStamp.textContent = `Live Pi 4 · ${new Date(data.timestamp || Date.now()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`;
+        }
+
+        const copy = recommendationCopy(data.filter_label);
+        const meta = qualityMeta(data.score ?? 90);
+        el.headline.textContent = copy.headline;
+        el.subtitle.textContent = copy.subtitle;
+        el.confidence.textContent = `AI Confidence: ${data.confidence ?? 95}%`;
+        animateNumber(el.score, data.score ?? 90, 0);
+        el.scoreRing.style.stroke = meta.color;
+        el.scoreRing.style.strokeDashoffset = String(ringCircumference * (1 - (data.score ?? 90) / 100));
+        el.quality.textContent = meta.label;
+        el.quality.style.color = meta.textColor;
+
+        updateWarning(data.ph);
+        const tdsTrend = (data.trend?.tds?.length ? data.trend.tds : [data.tds]);
+        const phTrend = (data.trend?.ph?.length ? data.trend.ph : [data.ph]);
+        const turbTrend = (data.trend?.turbidity?.length ? data.trend.turbidity : [data.turbidity]);
+        updateSensor('tds', { value: data.tds, trend: tdsTrend }, 0, tdsStatus);
+        updateSensor('ph', { value: data.ph, trend: phTrend }, 1, phStatus);
+        updateSensor('turbidity', { value: data.turbidity, trend: turbTrend }, 1, turbidityStatus);
+
+        const fallbackPos = data.gate_position !== undefined
+          ? data.gate_position
+          : (data.gate_state === 'OPEN' ? 100 : 0);
+        renderGatePosition(fallbackPos, data.gate_state);
+      }
+
+      function scheduleReconnect() {
+        if (kioskRuntime.reconnectTimer) return;
+        kioskRuntime.reconnectTimer = setTimeout(() => {
+          kioskRuntime.reconnectTimer = null;
+          if (!kioskRuntime.ws || kioskRuntime.ws.readyState !== WebSocket.OPEN) {
+            pollAndMaintainConnection(false);
+          }
+        }, 4000);
+      }
+
+      function setPiOffline(msg) {
+        kioskRuntime.live = false;
+        kioskRuntime.source = 'preview';
+        if (piEls.pill) piEls.pill.dataset.live = 'false';
+        if (piEls.pillText) piEls.pillText.textContent = msg || 'Reconnecting to Pi 4...';
+        scheduleReconnect();
+      }
+
+      function openTelemetrySocket(baseUrl) {
+        if (kioskRuntime.ws) {
+          if (kioskRuntime.ws.readyState === WebSocket.OPEN && kioskRuntime.apiUrl === baseUrl) return;
+          try { kioskRuntime.ws.close(); } catch (_) {}
+          kioskRuntime.ws = null;
+        }
+        if (!baseUrl) return;
+        const wsUrl = baseUrl.replace(/^http/i, 'ws') + '/ws/telemetry';
+        try {
+          const ws = new WebSocket(wsUrl);
+          kioskRuntime.ws = ws;
+          ws.onopen = () => {
+            if (kioskRuntime.reconnectTimer) {
+              clearTimeout(kioskRuntime.reconnectTimer);
+              kioskRuntime.reconnectTimer = null;
+            }
+          };
+          ws.onmessage = (ev) => {
+            try { applyPiTelemetry(JSON.parse(ev.data)); } catch (_) {}
+          };
+          ws.onerror = () => {
+            try { ws.close(); } catch (_) {}
+          };
+          ws.onclose = () => {
+            if (kioskRuntime.ws === ws) {
+              kioskRuntime.ws = null;
+              setPiOffline('Reconnecting to Pi 4...');
+            }
+          };
+        } catch (_) {
+          scheduleReconnect();
+        }
+      }
+
+      async function pollAndMaintainConnection(userInitiated = false) {
+        const customUrl = (piEls.urlInput?.value || kioskRuntime.apiUrl || '').trim().replace(/\/+$/, '');
+        const query = customUrl ? `?url=${encodeURIComponent(customUrl)}` : '';
+        try {
+          const res = await fetch(`/api/pi/status${query}`);
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const result = await res.json();
+          if (result.connected && result.data) {
+            kioskRuntime.apiUrl = result.piApiUrl;
+            if (piEls.urlInput && result.piApiUrl) piEls.urlInput.value = result.piApiUrl;
+            try { localStorage.setItem('piApiUrl', result.piApiUrl); } catch (_) {}
+            applyPiTelemetry(result.data);
+            openTelemetrySocket(result.piApiUrl);
+            if (userInitiated) showToast(`Connected to Raspberry Pi 4 (${result.piApiUrl})`);
+          } else {
+            if (result.piApiUrl && piEls.urlInput && !piEls.urlInput.value) {
+              piEls.urlInput.value = result.piApiUrl;
+            }
+            setPiOffline('Waiting for Pi 4 (Auto-Connect)');
+            if (userInitiated) showToast('Raspberry Pi 4 not reachable yet — auto-reconnecting...', 'error');
+          }
+        } catch (_) {
+          setPiOffline('Waiting for Pi 4 (Auto-Connect)');
+        }
+      }
+
+      function setPotControlsDisabled(disabled) {
+        if (piEls.gateSlider) piEls.gateSlider.disabled = disabled;
+        piEls.gatePresets.forEach(b => { b.disabled = disabled; });
+      }
+
+      async function setGatePosition(targetPct) {
+        const pct = Math.max(0, Math.min(100, Math.round(Number(targetPct) || 0)));
+        renderGatePosition(pct);
+
+        if (!kioskRuntime.live || !kioskRuntime.apiUrl) {
+          showToast(`Preview: ${pct}% (${Math.round((pct / 100) * 360)}°) — وصل الراسبيري باي 4 لتشغيل السيرفو`);
+          return;
+        }
+
+        setPotControlsDisabled(true);
+        if (piEls.gateSpinner) piEls.gateSpinner.hidden = false;
+        try {
+          const res = await fetch(`${kioskRuntime.apiUrl}/api/gate/position`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ position: pct })
+          });
+          if (!res.ok) throw new Error(`Gate API returned ${res.status}`);
+          const data = await res.json();
+          if (data.status) applyPiTelemetry(data.status);
+          else renderGatePosition(data.gate_position ?? pct, data.gate_state);
+          showToast(`تم ضبط البوابة على ${Math.round(data.gate_position ?? pct)}%`);
+        } catch (err) {
+          showToast(err.message || 'Gate position command failed (Pi offline)', 'error');
+        } finally {
+          if (piEls.gateSpinner) piEls.gateSpinner.hidden = true;
+          setPotControlsDisabled(false);
+        }
+      }
+
+      async function sendJog(action, btnEl) {
+        if (!kioskRuntime.live || !kioskRuntime.apiUrl) {
+          if (action !== 'stop') showToast('وصل الراسبيري باي 4 أولاً للتحكم اليدوي في السيرفو', 'error');
+          return;
+        }
+        [piEls.jogOpenBtn, piEls.jogCloseBtn].forEach(b => b?.classList.remove('is-jogging'));
+        if (action !== 'stop' && btnEl) btnEl.classList.add('is-jogging');
+        try {
+          const res = await fetch(`${kioskRuntime.apiUrl}/api/gate/jog`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action })
+          });
+          if (!res.ok) throw new Error(`Jog API returned ${res.status}`);
+          const data = await res.json();
+          if (data.status) applyPiTelemetry(data.status);
+          else if (data.gate_position !== undefined) renderGatePosition(data.gate_position, data.gate_state);
+        } catch (err) {
+          if (action !== 'stop') showToast(err.message || 'Jog failed', 'error');
+        }
+      }
+
+      async function calibrateGateZero() {
+        renderGatePosition(0, 'CLOSED');
+        if (!kioskRuntime.live || !kioskRuntime.apiUrl) {
+          showToast('تم تعيين الوضع الحالي كـ 0% (مغلق) محليًا');
+          return;
+        }
+        try {
+          const res = await fetch(`${kioskRuntime.apiUrl}/api/gate/calibrate-zero`, { method: 'POST' });
+          if (!res.ok) throw new Error(`Calibrate API returned ${res.status}`);
+          const data = await res.json();
+          if (data.status) applyPiTelemetry(data.status);
+          showToast('تم تعيين الوضع الفيزيائي الحالي كـ 0% (مغلق)');
+        } catch (err) {
+          showToast(err.message || 'Calibration failed', 'error');
+        }
+      }
+
+      piEls.connectBtn?.addEventListener('click', () => {
+        const val = (piEls.urlInput?.value || '').trim().replace(/\/+$/, '');
+        kioskRuntime.apiUrl = val;
+        try { localStorage.setItem('piApiUrl', val); } catch (_) {}
+        pollAndMaintainConnection(true);
+      });
+
+      piEls.gateSlider?.addEventListener('input', (e) => {
+        renderGatePosition(e.target.value);
+      });
+      piEls.gateSlider?.addEventListener('change', (e) => {
+        setGatePosition(e.target.value);
+      });
+      piEls.gatePresets.forEach((btn) => {
+        btn.addEventListener('click', () => setGatePosition(btn.dataset.pos));
+      });
+
+      function bindHoldJog(btn, dir) {
+        if (!btn) return;
+        let active = false;
+        const start = (ev) => {
+          ev.preventDefault();
+          if (active) return;
+          active = true;
+          sendJog(dir, btn);
+        };
+        const stop = () => {
+          if (!active) return;
+          active = false;
+          sendJog('stop', btn);
+        };
+        btn.addEventListener('pointerdown', start);
+        btn.addEventListener('pointerup', stop);
+        btn.addEventListener('pointerleave', stop);
+        btn.addEventListener('pointercancel', stop);
+      }
+      bindHoldJog(piEls.jogCloseBtn, 'close');
+      bindHoldJog(piEls.jogOpenBtn, 'open');
+      piEls.jogStopBtn?.addEventListener('click', () => sendJog('stop'));
+      piEls.zeroBtn?.addEventListener('click', calibrateGateZero);
+
+      const initialise = async () => {
+        positionGlider(false);
+        el.switch.classList.add('is-ready');
+        renderState('optimal');
+        renderGatePosition(0, 'CLOSED');
+
+        let initialUrl = '';
+        try { initialUrl = localStorage.getItem('piApiUrl') || ''; } catch (_) {}
+        if (!initialUrl) {
+          try {
+            const cfg = await (await fetch('/api/config')).json();
+            initialUrl = cfg.piApiUrl || '';
+          } catch (_) {}
+        }
+        kioskRuntime.apiUrl = initialUrl;
+        if (piEls.urlInput && initialUrl) piEls.urlInput.value = initialUrl;
+        pollAndMaintainConnection(false);
+      };
+
+      if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(initialise);
+      } else {
+        window.addEventListener('load', initialise);
+      }
+
+      window.addEventListener('resize', () => positionGlider(false));
+    })();
+  </script>
+
+  <script>
+    (() => {
+      const CHAT_API = '/api/water-chat';
+      const faqChips = [
+        'حلل قراءات العينة الحالية واقترح الفلتر المناسب',
+        'ما الفرق بين فلتر الـ RO وفلتر الكربون؟',
+        'What are the safe WHO limits for TDS, pH, and Turbidity?',
+        'كيف أعرف أن فلتر RO يحتاج استبدال؟'
+      ];
+      let isOpen = false;
+      let isSending = false;
+      const fa = document.getElementById('chatFab');
+      const drawer = document.getElementById('chatDrawer');
+      const backdrop = document.getElementById('chatBackdrop');
+      const panel = drawer.querySelector('.chat-drawer-panel');
+      const messages = document.getElementById('chatMessages');
+      const chips = document.getElementById('chatChips');
+      const input = document.getElementById('chatInput');
+      const sendBtn = document.getElementById('chatSend');
+      const typing = document.getElementById('chatTyping');
+      const errorBox = document.getElementById('chatError');
+      const minimizeBtn = document.getElementById('chatMinimize');
+      const closeBtn = document.getElementById('chatClose');
+      const clearBtn = document.getElementById('chatClear');
+      const badge = document.getElementById('chatBadge');
+
+      function setOpen(open){
+        isOpen = open;
+        drawer.classList.toggle('is-open', open);
+        drawer.setAttribute('aria-hidden', String(!open));
+        if(open){ panel.scrollIntoView({behavior:'instant',block:'end'}); input.focus(); }
+      }
+      function toggle(){ setOpen(!isOpen); }
+      fa.addEventListener('click', toggle);
+      backdrop.addEventListener('click', () => setOpen(false));
+      closeBtn.addEventListener('click', () => setOpen(false));
+      minimizeBtn.addEventListener('click', () => setOpen(false));
+      clearBtn.addEventListener('click', () => {
+        messages.innerHTML = '';
+        badge.classList.remove('show');
+        addBotMessage('Cleared. Ask me anything about water quality in English or Arabic.');
+      });
+
+      chips.innerHTML = faqChips.map(t => `<button class="chat-chip" type="button">${escapeHtml(t)}</button>`).join('');
+      chips.addEventListener('click', (e) => {
+        const chip = e.target.closest('.chat-chip');
+        if(!chip) return;
+        input.value = chip.textContent;
+        input.style.height = 'auto';
+        input.style.height = input.scrollHeight + 'px';
+        sendBtn.disabled = !input.value.trim();
+        input.focus();
+      });
+
+      function escapeHtml(t){ return String(t ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":"&#39;"}[c])); }
+      function formatInlineMarkdown(escaped){
+        const codeTokens = [];
+        let out = escaped.replace(/`([^`\n]+)`/g, (_, code) => {
+          const idx = codeTokens.length;
+          codeTokens.push(`<code>${code}</code>`);
+          return `\u0000CODE${idx}\u0000`;
+        });
+        out = out
+          .replace(/\*\*([\s\S]+?)\*\*/g, '<strong>$1</strong>')
+          .replace(/__([\s\S]+?)__/g, '<strong>$1</strong>')
+          .replace(/(^|[^\w*])\*([^\s*](?:[^*\n]*?[^\s*])?)\*(?=[^\w*]|$)/g, '$1<em>$2</em>');
+        return out.replace(/\u0000CODE(\d+)\u0000/g, (_, idx) => codeTokens[Number(idx)] || '');
+      }
+      function renderBotMarkdown(raw){
+        const lines = String(raw ?? '').replace(/\r\n?/g, '\n').split('\n');
+        const blocks = [];
+        let listType = null;
+        let listItems = [];
+        let paraLines = [];
+
+        function flushPara(){
+          if(!paraLines.length) return;
+          blocks.push(`<p>${paraLines.map(l => formatInlineMarkdown(escapeHtml(l))).join('<br>')}</p>`);
+          paraLines = [];
+        }
+        function flushList(){
+          if(!listItems.length) return;
+          const tag = listType === 'ol' ? 'ol' : 'ul';
+          blocks.push(`<${tag}>${listItems.map(item => `<li>${formatInlineMarkdown(escapeHtml(item))}</li>`).join('')}</${tag}>`);
+          listType = null;
+          listItems = [];
+        }
+
+        for(const line of lines){
+          const trimmed = line.trim();
+          if(!trimmed){
+            flushPara();
+            flushList();
+            continue;
+          }
+          const headingMatch = trimmed.match(/^#{1,3}\s+(.+)$/);
+          if(headingMatch){
+            flushPara();
+            flushList();
+            blocks.push(`<p class="chat-heading">${formatInlineMarkdown(escapeHtml(headingMatch[1]))}</p>`);
+            continue;
+          }
+          const ulMatch = trimmed.match(/^(?:[-*•])\s+(.+)$/);
+          if(ulMatch){
+            flushPara();
+            if(listType && listType !== 'ul') flushList();
+            listType = 'ul';
+            listItems.push(ulMatch[1]);
+            continue;
+          }
+          const olMatch = trimmed.match(/^\d+[.)]\s+(.+)$/);
+          if(olMatch){
+            flushPara();
+            if(listType && listType !== 'ol') flushList();
+            listType = 'ol';
+            listItems.push(olMatch[1]);
+            continue;
+          }
+          flushList();
+          paraLines.push(trimmed);
+        }
+        flushPara();
+        flushList();
+        return blocks.join('');
+      }
+      function isArabic(t){ return /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/.test(t); }
+      function timeNow(){ return new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}); }
+
+      function addUserMessage(text){
+        const wrap = document.createElement('div');
+        wrap.className = 'chat-message user';
+        const dir = isArabic(text) ? 'rtl' : 'ltr';
+        wrap.innerHTML = `<div class="chat-bubble" dir="${dir}">${escapeHtml(text)}</div><div class="chat-time">${timeNow()}</div>`;
+        messages.appendChild(wrap);
+        scrollEnd();
+        badge.classList.add('show');
+      }
+      function addBotMessage(text, animate){
+        const wrap = document.createElement('div');
+        wrap.className = 'chat-message bot';
+        const dir = isArabic(text) ? 'rtl' : 'ltr';
+        wrap.innerHTML = `<div class="chat-bubble" dir="${dir}">${renderBotMarkdown(text)}</div><div class="chat-time">${timeNow()}</div>`;
+        const bubble = wrap.querySelector('.chat-bubble');
+        bubble.dataset.rawText = text || '';
+        messages.appendChild(wrap);
+        scrollEnd();
+        return bubble;
+      }
+      function setBotBubbleContent(bubble, text){
+        if(!bubble) return;
+        bubble.dataset.rawText = text || '';
+        bubble.dir = isArabic(text) ? 'rtl' : 'ltr';
+        bubble.innerHTML = renderBotMarkdown(text);
+        scrollEnd();
+      }
+      function scrollEnd(){ messages.scrollTop = messages.scrollHeight; }
+
+      input.addEventListener('input', () => {
+        input.style.height = 'auto';
+        input.style.height = Math.min(input.scrollHeight, 120) + 'px';
+        sendBtn.disabled = !input.value.trim();
+      });
+      sendBtn.addEventListener('click', sendMessage);
+      input.addEventListener('keydown', (e) => { if(e.key === 'Enter' && !e.shiftKey){ e.preventDefault(); sendMessage(); } });
+
+      function getContext(){
+        return {
+          tds: document.getElementById('tdsValue')?.textContent,
+          ph: document.getElementById('phValue')?.textContent,
+          turbidity: document.getElementById('turbidityValue')?.textContent,
+          quality: document.getElementById('qualityLabel')?.textContent,
+          recommendation: document.getElementById('recommendationTitle')?.textContent,
+          confidence: document.getElementById('confidenceText')?.textContent,
+          gateState: window.__waterKioskState?.gateState || 'CLOSED',
+          gatePosition: window.__waterKioskState?.gatePosition ?? 0,
+          source: window.__waterKioskState?.source || 'preview'
+        };
+      }
+      function getHistory(){
+        const items = [];
+        messages.querySelectorAll('.chat-message').forEach(m => {
+          const role = m.classList.contains('user') ? 'user' : 'model';
+          const bubble = m.querySelector('.chat-bubble');
+          if(bubble) items.push({ role, parts: [{ text: bubble.dataset.rawText || bubble.textContent }] });
+        });
+        return items.slice(-6);
+      }
+
+      async function sendMessage(){
+        const text = input.value.trim();
+        if(!text || isSending) return;
+        input.value = '';
+        input.style.height = 'auto';
+        sendBtn.disabled = true;
+        const history = getHistory();
+        addUserMessage(text);
+        setTyping(true);
+        setError(null);
+        isSending = true;
+
+        const bubble = addBotMessage('', true);
+        let full = '';
+        let finished = false;
+        try {
+          const res = await fetch(CHAT_API, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Accept': 'text/event-stream' },
+            body: JSON.stringify({ message: text, history, context: getContext() })
+          });
+          if(!res.ok || !res.body) throw new Error(`Server responded ${res.status}`);
+          const reader = res.body.getReader();
+          const decoder = new TextDecoder();
+          let buf = '';
+          while(true){
+            const { value, done } = await reader.read();
+            if(done) break;
+            buf += decoder.decode(value, { stream: true });
+            const parts = buf.split('\n\n');
+            buf = parts.pop() || '';
+            for(const part of parts){
+              const line = part.trim();
+              if(!line.startsWith('data:')) continue;
+              const payload = line.slice(5).trim();
+              if(!payload) continue;
+              let data = null;
+              try {
+                data = JSON.parse(payload);
+              } catch(_){ continue; }
+              if(data.type === 'start') continue;
+              if(data.type === 'error') throw new Error(data.error || 'AI error');
+              if(data.delta){
+                full += data.delta;
+                setBotBubbleContent(bubble, full);
+              }
+              if(data.type === 'done'){ finished = true; break; }
+            }
+            if(finished) break;
+          }
+          if(!full) throw new Error('Empty response');
+        } catch(err){
+          setError(err.message || 'Unable to reach the AI assistant. Please check the backend and API key.');
+          setBotBubbleContent(bubble, full || 'Sorry, I could not get a response. Please try again.');
+        } finally {
+          setTyping(false);
+          isSending = false;
+          scrollEnd();
+        }
+      }
+      function setTyping(on){ typing.hidden = !on; typing.setAttribute('aria-hidden', String(!on)); if(on) scrollEnd(); }
+      function setError(msg){ errorBox.hidden = !msg; errorBox.setAttribute('aria-hidden', String(!msg)); if(msg) errorBox.textContent = msg; }
+    })();
+  </script>
+</body>
+</html>

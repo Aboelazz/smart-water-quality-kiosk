@@ -1,0 +1,18 @@
+{
+  "i2c_bus": 1,
+  "ads1115_address": "0x48",
+  "lcd_address": "0x27",
+  "lcd_fallback_address": "0x3F",
+  "servo_gpio": 18,
+  "servo_open_duration_s": 0.65,
+  "servo_close_duration_s": 0.65,
+  "servo_open_value": 0.65,
+  "servo_close_value": -0.65,
+  "servo_jog_value": 0.45,
+  "servo_stop_value": 0.0,
+  "max_jog_duration_s": 3.0,
+  "sample_count": 15,
+  "sample_interval_s": 0.02,
+  "default_temp_c": 25.0,
+  "telemetry_interval_s": 2.0
+}
