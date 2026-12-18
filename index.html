@@ -2441,6 +2441,7 @@
           if(window.matchMedia('(pointer: fine)').matches) input.focus();
         } else {
           drawer.style.height = '';
+          drawer.style.top = '';
           requestAnimationFrame(() => window.scrollTo(0, homeScrollY));
         }
       }
@@ -2470,12 +2471,18 @@
         const vv = window.visualViewport;
         if(!window.matchMedia('(max-width: 767px)').matches || !vv){
           drawer.style.height = '';
+          drawer.style.top = '';
           return;
         }
         // Safari can report transient near-zero visual heights while the
         // keyboard animates; clamp to a sane range so the chat never collapses.
-        const h = Math.round(Math.min(Math.max(vv.height, 160), window.innerHeight));
+        // The drawer is top-anchored to the layout viewport, so follow the
+        // visual viewport's own offset (it scrolls when the keyboard opens)
+        // to always exactly cover the visible area.
+        const maxH = Math.max(160, window.innerHeight - vv.offsetTop);
+        const h = Math.round(Math.min(Math.max(vv.height, 160), maxH));
         drawer.style.height = h + 'px';
+        drawer.style.top = vv.offsetTop + 'px';
         if(isOpen) scrollEnd();
       }
       if(visualViewport){
