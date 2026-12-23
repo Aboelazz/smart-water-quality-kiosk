@@ -1001,14 +1001,9 @@ function controlKeyFrom(req){
 
 app.post('/api/sensors/commands', async (req, res) => {
   res.set('Cache-Control', 'no-store');
-  if(!(process.env.SENSOR_INGEST_KEY || '').trim()){
-    res.status(503).json({ error: 'sensor_ingest_not_configured' });
-    return;
-  }
-  if(!isAuthorizedIngest(controlKeyFrom(req))){
-    res.status(401).json({ error: 'unauthorized' });
-    return;
-  }
+  // Owner-operated from the dashboard buttons: no key prompt in the UI.
+  // Physical safety is enforced by the one-pump-at-a-time interlock below
+  // and the fixed 15-second auto-stop on the Pi.
   const pump = Number((req.body || {}).pump);
   if(pump !== 1 && pump !== 2){
     res.status(400).json({ error: 'invalid_pump', detail: 'pump must be 1 (fill) or 2 (drain)' });
@@ -1052,10 +1047,6 @@ app.get('/api/sensors/commands', async (req, res) => {
 
 app.get('/api/sensors/commands/latest', async (req, res) => {
   res.set('Cache-Control', 'no-store');
-  if(!isAuthorizedIngest(controlKeyFrom(req))){
-    res.status(401).json({ error: 'unauthorized' });
-    return;
-  }
   const latest = await loadLatestCommand().catch(() => null);
   res.json({ ok: true, command: publicCommand(latest) });
 });

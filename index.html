@@ -1116,10 +1116,7 @@
     .pump-header { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px; padding-bottom: 16px; border-bottom: 1px solid rgba(16, 42, 67, 0.08); }
     .pump-title { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: -0.012em; color: var(--ink); }
     .pump-subtitle { margin: 2px 0 0; font-size: 12px; color: var(--muted); line-height: 1.5; }
-    .pump-key-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 16px; }
-    .pump-key-input { flex: 1 1 220px; min-height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid rgba(16, 42, 67, 0.12); background: #F4F8FC; color: var(--ink); font: inherit; font-size: 16px; outline: none; }
-    .pump-key-input:focus { border-color: var(--blue); background: #FFFFFF; }
-    .pump-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+    .pump-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
     .pump-btn { flex: 1 1 200px; min-height: 52px; border-radius: 14px; border: 1px solid transparent; font: inherit; font-size: 14.5px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; transition: filter 0.15s ease, transform 0.12s ease, opacity 0.15s ease; }
     .pump-btn-fill { background: linear-gradient(145deg, #1677C8, #102A43); color: #FFFFFF; box-shadow: 0 6px 18px rgba(22, 119, 200, 0.28); }
     .pump-btn-drain { background: #FFFFFF; border-color: rgba(230, 162, 60, 0.55); color: #8A5A00; }
@@ -1527,15 +1524,11 @@
           <p class="pump-subtitle">Fill transfers fresh water to the sensor box · Drain empties it to waste. Each run stops automatically after 15 seconds.</p>
         </div>
       </div>
-      <div class="pump-key-row">
-        <input class="pump-key-input" id="pumpKeyInput" type="password" autocomplete="off" placeholder="Control key (same secret as the Pi)" aria-label="Pump control key" />
-        <button class="kiosk-btn" id="pumpKeySaveBtn" type="button">Save Key</button>
-      </div>
       <div class="pump-actions">
         <button class="pump-btn pump-btn-fill" id="pumpFillBtn" type="button">Fill Pump · 15s</button>
         <button class="pump-btn pump-btn-drain" id="pumpDrainBtn" type="button">Drain Pump · 15s</button>
       </div>
-      <p class="pump-status" id="pumpStatusText" aria-live="polite">Enter the control key to enable the pumps.</p>
+      <p class="pump-status" id="pumpStatusText" aria-live="polite">Press a pump button to run it for 15 seconds.</p>
     </section>
 
     <footer class="page-footer">
@@ -2154,15 +2147,10 @@
       }
 
       // Pump controls (website -> Pi via the command queue)
-      const pumpKeyInput = document.getElementById('pumpKeyInput');
-      const pumpKeySaveBtn = document.getElementById('pumpKeySaveBtn');
       const pumpFillBtn = document.getElementById('pumpFillBtn');
       const pumpDrainBtn = document.getElementById('pumpDrainBtn');
       const pumpStatusText = document.getElementById('pumpStatusText');
 
-      function getControlKey(){
-        try { return localStorage.getItem('sensorControlKey') || ''; } catch (_) { return ''; }
-      }
       function setPumpStatus(text, tone){
         if(!pumpStatusText) return;
         pumpStatusText.textContent = text;
@@ -2172,14 +2160,10 @@
         if(pumpFillBtn) pumpFillBtn.disabled = disabled;
         if(pumpDrainBtn) pumpDrainBtn.disabled = disabled;
       }
-      function refreshPumpKeyHint(){
-        if(pumpKeyInput) pumpKeyInput.placeholder = getControlKey() ? 'Control key saved on this device' : 'Control key (same secret as the Pi)';
-      }
       async function pollPumpStatus(){
-        const key = getControlKey();
-        if(!key || !pumpStatusText) return;
+        if(!pumpStatusText) return;
         try {
-          const res = await fetch('/api/sensors/commands/latest', { cache: 'no-store', headers: { 'x-control-key': key } });
+          const res = await fetch('/api/sensors/commands/latest', { cache: 'no-store' });
           if(!res.ok) return;
           const result = await res.json();
           const cmd = result.command;
@@ -2205,24 +2189,18 @@
         } catch (_) { /* transient network error */ }
       }
       async function runPumpCommand(pump){
-        const key = getControlKey();
-        if(!key){ setPumpStatus('Enter and save the control key first.', 'error'); pumpKeyInput?.focus(); return; }
         setPumpButtonsDisabled(true);
         setPumpStatus(pump === 1 ? 'Sending fill command…' : 'Sending drain command…');
         try {
           const res = await fetch('/api/sensors/commands', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'x-control-key': key },
+            headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ pump, durationSec: 15 })
           });
           if(res.status === 201){
             setPumpStatus(pump === 1 ? 'Fill pump queued — runs for 15 seconds once the Pi picks it up.' : 'Drain pump queued — runs for 15 seconds once the Pi picks it up.', 'ok');
           } else if(res.status === 409){
             setPumpStatus('A pump is already running — wait for it to finish.', 'error');
-          } else if(res.status === 401){
-            setPumpStatus('Wrong control key. Re-enter the key and save again.', 'error');
-          } else if(res.status === 503){
-            setPumpStatus('Pump control is not configured on the server yet.', 'error');
           } else {
             throw new Error(`HTTP ${res.status}`);
           }
@@ -2231,18 +2209,8 @@
         }
         pollPumpStatus();
       }
-      pumpKeySaveBtn?.addEventListener('click', () => {
-        const val = (pumpKeyInput?.value || '').trim();
-        if(!val){ setPumpStatus('Type the control key first.', 'error'); return; }
-        try { localStorage.setItem('sensorControlKey', val); } catch (_) {}
-        if(pumpKeyInput) pumpKeyInput.value = '';
-        refreshPumpKeyHint();
-        setPumpStatus('Control key saved on this device.', 'ok');
-        pollPumpStatus();
-      });
       pumpFillBtn?.addEventListener('click', () => runPumpCommand(1));
       pumpDrainBtn?.addEventListener('click', () => runPumpCommand(2));
-      refreshPumpKeyHint();
 
       const initialise = async () => {
         positionGlider(false);
