@@ -81,6 +81,35 @@ The site is installable as a Progressive Web App (`manifest.webmanifest`, `servi
 
 ---
 
+## Live Sensor Push — AQUA-EDGE Pi → Vercel (push architecture)
+
+The Raspberry Pi pushes readings **outbound over HTTPS** every ~3 seconds — no inbound ports, no static IP, works behind NAT/ICS with dynamic IPs:
+
+```
+ADS1115 (Pi 5) ──sensor_client.py──▶ POST /api/sensors/ingest ──▶ MongoDB Atlas (latest doc)
+                                                                      │
+Dashboard ◀── polling ── GET /api/sensors/latest ◀────────────────────┘
+```
+
+- **Pi side:** `pi_edge/sensor_client.py` samples 15 readings/channel (median), applies the same calibration/conversions as `pi_edge/server.py` (TDS×1 direct; pH & turbidity ×2 dividers), and pushes JSON with retry/backoff. Runs as systemd service `aqua-edge-sensor.service`.
+- **Server side:** `POST /api/sensors/ingest` requires `Authorization: Bearer <SENSOR_INGEST_KEY>` (or `x-api-key`), validates ranges, classifies with the Decree 458/2007 rules + quality score mirrored from `pi_edge/server.py`, and stores only the latest document (+ last 12 history points for the charts). `GET /api/sensors/latest` returns it with `Cache-Control: no-store`; the dashboard polls it every 3s and shows **Live** when a packet arrived within 10s, otherwise **Offline**.
+- **Persistence (single env var):** set `MONGODB_URI` (MongoDB Atlas free M0 cluster) in Vercel. Without it the server falls back to in-memory storage — local `localhost:3000` dev only (resets on Vercel cold starts).
+
+**Vercel environment variables to add:** `MONGODB_URI`, `SENSOR_INGEST_KEY` (plus existing `GEMINI_API_KEY`).
+
+**Deploy to the Pi:**
+```bash
+scp pi_edge/sensor_client.py pi_edge/config.json pi_edge/calibration.json pi@<pi-host>:~/water_kiosk/
+ssh pi@<pi-host> 'cd ~/water_kiosk && cat > .env <<EOF
+SENSOR_INGEST_KEY=<same secret as Vercel>
+EOF'
+ssh pi@<pi-host> 'sed "s/PI_USER_PLACEHOLDER/$USER/g" ~/water_kiosk/aqua-edge-sensor.service | sudo tee /etc/systemd/system/aqua-edge-sensor.service'
+ssh pi@<pi-host> 'sudo systemctl daemon-reload && sudo systemctl enable --now aqua-edge-sensor.service'
+ssh pi@<pi-host> 'journalctl -u aqua-edge-sensor.service -f'
+```
+
+---
+
 ## Git Workflow for Future Updates
 
 After editing files locally on Windows:

@@ -1,0 +1,16 @@
+[Unit]
+Description=AQUA-EDGE Smart Water sensor push client (Pi -> Vercel)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=PI_USER_PLACEHOLDER
+WorkingDirectory=/home/PI_USER_PLACEHOLDER/water_kiosk
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/home/PI_USER_PLACEHOLDER/water_kiosk/venv/bin/python /home/PI_USER_PLACEHOLDER/water_kiosk/sensor_client.py
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

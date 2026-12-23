@@ -1,0 +1,285 @@
+#!/usr/bin/env python3
+"""AQUA-EDGE sensor push client for Raspberry Pi 5.
+
+Samples ADS1115 channels (TDS=A0, pH=A1, Turbidity=A2), applies the exact
+calibration/conversions used by pi_edge/server.py, and PUSHES each reading
+over HTTPS to the Vercel dashboard ingest endpoint every ~3 seconds:
+
+    POST https://smart-water-quality-kiosk.vercel.app/api/sensors/ingest
+
+The Pi is an outbound HTTPS client only — no inbound ports, no static IP
+needed. It works behind NAT / ICS regardless of the Pi's dynamic address.
+
+Wiring (Pi 5): ADS1115 VDD->Pin1 (3.3V), SDA->Pin3, SCL->Pin5, GND->Pin9.
+TDS direct to A0 (x1). pH (PH-4502C, 5V) via 10k/10k divider to A1 (x2).
+Turbidity (5V) via 10k/10k divider to A2 (x2). NO servo / GPIO18 logic here.
+
+Configuration is read every cycle from the process environment and an
+optional .env file next to this script (process env wins):
+    SENSOR_INGEST_KEY   required, must match Vercel
+    API_URL             default https://smart-water-quality-kiosk.vercel.app/api/sensors/ingest
+    PUSH_INTERVAL_SEC   default 3
+    WATER_KIOSK_SIMULATE=1  use fixed simulated voltages when no ADC present
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import os
+import platform
+import statistics
+import time
+import urllib.error
+import urllib.request
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+BASE_DIR = Path(__file__).resolve().parent
+CONFIG_PATH = BASE_DIR / "config.json"
+CALIBRATION_PATH = BASE_DIR / "calibration.json"
+ENV_PATH = BASE_DIR / ".env"
+
+DEFAULT_API_URL = "https://smart-water-quality-kiosk.vercel.app/api/sensors/ingest"
+DEFAULT_PUSH_INTERVAL_S = 3.0
+SAMPLE_COUNT = 15
+SAMPLE_INTERVAL_S = 0.02
+HTTP_TIMEOUT_S = 5
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
+logger = logging.getLogger("aqua-edge-sensor")
+
+DEFAULT_CONFIG: dict[str, Any] = {
+    "i2c_bus": 1,
+    "ads1115_address": "0x48",
+    "default_temp_c": 25.0,
+}
+
+DEFAULT_CALIBRATION: dict[str, Any] = {
+    "a0_tds_multiplier": 1.0,    # TDS direct (no divider)
+    "a1_ph_multiplier": 2.0,     # pH through 10k/10k divider
+    "a2_turbidity_multiplier": 2.0,  # Turbidity through 10k/10k divider
+    "tds_k_value": 1.0,
+    "ph_neutral_voltage": 2.5,
+    "ph_slope": -5.7,
+    "turbidity_clear_voltage": 4.1,
+    "turbidity_slope": -1120.4,  # kept for parity; conversion uses 4.2 factor below
+}
+
+_stop_requested = False
+
+
+def _request_stop(_signum: int, _frame: Any) -> None:
+    global _stop_requested
+    _stop_requested = True
+
+
+def load_json(path: Path, defaults: dict[str, Any]) -> dict[str, Any]:
+    """Load JSON config, falling back to defaults (same behavior as server.py)."""
+    merged = dict(defaults)
+    try:
+        if path.exists():
+            merged.update(json.loads(path.read_text(encoding="utf-8")))
+    except Exception as exc:  # noqa: BLE001 - keep the sensor loop alive
+        logger.warning("Failed to load %s (%s); using defaults.", path.name, exc)
+    return merged
+
+
+def load_env_file() -> dict[str, str]:
+    values: dict[str, str] = {}
+    try:
+        if not ENV_PATH.exists():
+            return values
+        for line in ENV_PATH.read_text(encoding="utf-8").splitlines():
+            line = line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            key, _, val = line.partition("=")
+            values[key.strip()] = val.strip().strip('"').strip("'")
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("Failed to read .env (%s); continuing with process env only.", exc)
+    return values
+
+
+def current_env() -> dict[str, str]:
+    """File values overlaid by the real process environment (env wins)."""
+    merged = load_env_file()
+    merged.update(os.environ)
+    return merged
+
+
+def init_ads_channels(config: dict[str, Any]) -> dict[str, Any]:
+    """Open ADS1115 over I2C (busio/Blinka on Pi 5). Raises on failure."""
+    import board
+    import busio
+    import adafruit_ads1x15.ads1115 as ADS
+    from adafruit_ads1x15.analog_in import AnalogIn
+
+    i2c = busio.I2C(board.SCL, board.SDA)
+    ads_addr = int(str(config["ads1115_address"]), 16)
+    ads = ADS.ADS1115(i2c, address=ads_addr)
+    return {
+        "tds": AnalogIn(ads, ADS.P0),
+        "ph": AnalogIn(ads, ADS.P1),
+        "turbidity": AnalogIn(ads, ADS.P2),
+    }
+
+
+def read_median_voltages(channels: dict[str, Any] | None, calibrate: dict[str, Any]) -> tuple[float, float, float]:
+    """Median of 15 samples per channel, then divider multipliers (mirrors server.py)."""
+    if channels is None:
+        # Simulated fallback voltages (same constants as server.py simulated mode)
+        return 0.92, 2.50, 4.08
+    v0: list[float] = []
+    v1: list[float] = []
+    v2: list[float] = []
+    for _ in range(SAMPLE_COUNT):
+        v0.append(float(channels["tds"].voltage))
+        v1.append(float(channels["ph"].voltage))
+        v2.append(float(channels["turbidity"].voltage))
+        time.sleep(SAMPLE_INTERVAL_S)
+    return (
+        statistics.median(v0) * float(calibrate["a0_tds_multiplier"]),
+        statistics.median(v1) * float(calibrate["a1_ph_multiplier"]),
+        statistics.median(v2) * float(calibrate["a2_turbidity_multiplier"]),
+    )
+
+
+def convert_readings(v_tds: float, v_ph: float, v_turb: float, calibrate: dict[str, Any], temp_c: float) -> tuple[float, float, float]:
+    """Convert conditioned voltages to engineering units (mirrors server.py exactly)."""
+    comp_coeff = 1.0 + 0.02 * (temp_c - 25.0)
+    comp_v = max(0.0, v_tds / comp_coeff)
+    tds = (
+        133.42 * (comp_v ** 3)
+        - 255.86 * (comp_v ** 2)
+        + 857.39 * comp_v
+    ) * float(calibrate["tds_k_value"]) * 0.5
+    tds = max(0.0, round(tds, 1))
+
+    ph = 7.0 + (v_ph - float(calibrate["ph_neutral_voltage"])) * (float(calibrate["ph_slope"]) / 3.5)
+    ph = max(0.0, min(14.0, round(ph, 2)))
+
+    clear_v = float(calibrate["turbidity_clear_voltage"])
+    turbidity = 0.2 if v_turb >= clear_v else max(0.0, (clear_v - v_turb) * 4.2)
+    turbidity = round(turbidity, 2)
+    return tds, ph, turbidity
+
+
+def post_reading(url: str, api_key: str, payload: dict[str, Any]) -> tuple[int, str]:
+    """POST one reading. Returns (status, body). Raises on network errors."""
+    data = json.dumps(payload).encode("utf-8")
+    req = urllib.request.Request(url, data=data, method="POST")
+    req.add_header("Content-Type", "application/json")
+    req.add_header("Authorization", f"Bearer {api_key}")
+    req.add_header("X-API-Key", api_key)
+    try:
+        with urllib.request.urlopen(req, timeout=HTTP_TIMEOUT_S) as resp:
+            return resp.status, resp.read().decode("utf-8", "replace")
+    except urllib.error.HTTPError as exc:
+        return exc.code, exc.read().decode("utf-8", "replace")[:300]
+
+
+def push_with_retries(url: str, api_key: str, payload: dict[str, Any]) -> bool:
+    """Retry transient failures with backoff; 4xx config/auth errors are not retried."""
+    delay = 1.0
+    for attempt in range(1, 4):
+        try:
+            status, body = post_reading(url, api_key, payload)
+        except Exception as exc:  # noqa: BLE001 - network down etc.
+            logger.warning("Push attempt %d failed (%s); retrying in %.0fs", attempt, exc, delay)
+            time.sleep(delay)
+            delay *= 2
+            continue
+        if 200 <= status < 300:
+            logger.info("Pushed TDS=%.1f pH=%.2f NTU=%.2f -> %s", payload["tds"], payload["ph"], payload["turbidity"], body.strip())
+            return True
+        if 400 <= status < 500:
+            logger.error("Push rejected HTTP %d: %s (check SENSOR_INGEST_KEY)", status, body)
+            return False
+        logger.warning("Push attempt %d got HTTP %d: %s; retrying in %.0fs", attempt, status, body, delay)
+        time.sleep(delay)
+        delay *= 2
+    return False
+
+
+def main() -> None:
+    import signal
+
+    signal.signal(signal.SIGTERM, _request_stop)
+    signal.signal(signal.SIGINT, _request_stop)
+
+    config = load_json(CONFIG_PATH, DEFAULT_CONFIG)
+    calibrate = load_json(CALIBRATION_PATH, DEFAULT_CALIBRATION)
+    channels: dict[str, Any] | None = None
+    failures = 0
+
+    logger.info("AQUA-EDGE sensor push client starting (no servo logic).")
+    while not _stop_requested:
+        cycle_start = time.monotonic()
+        try:
+            cfg = current_env()
+            api_key = cfg.get("SENSOR_INGEST_KEY", "").strip()
+            url = cfg.get("API_URL") or cfg.get("SENSOR_API_URL") or DEFAULT_API_URL
+            try:
+                interval = float(cfg.get("PUSH_INTERVAL_SEC") or DEFAULT_PUSH_INTERVAL_S)
+            except ValueError:
+                interval = DEFAULT_PUSH_INTERVAL_S
+            if interval <= 0:
+                interval = DEFAULT_PUSH_INTERVAL_S
+
+            if not api_key:
+                failures += 1
+                backoff = min(60.0, float(2 ** min(failures, 6)))
+                logger.error("SENSOR_INGEST_KEY is not set (env or .env next to script); retrying in %.0fs", backoff)
+                _sleep_or_stop(backoff)
+                continue
+
+            simulate = cfg.get("WATER_KIOSK_SIMULATE", "").strip().lower() in {"1", "true", "yes"}
+            if channels is None and not simulate:
+                try:
+                    channels = init_ads_channels(config)
+                    logger.info("ADS1115 initialized at %s", config["ads1115_address"])
+                except Exception as exc:  # noqa: BLE001
+                    failures += 1
+                    backoff = min(60.0, float(2 ** min(failures, 6)))
+                    logger.warning("ADS1115 unavailable (%s); retrying in %.0fs", exc, backoff)
+                    _sleep_or_stop(backoff)
+                    continue
+
+            v_tds, v_ph, v_turb = read_median_voltages(channels if not simulate else None, calibrate)
+            temp_c = float(config.get("default_temp_c", 25.0))
+            tds, ph, turbidity = convert_readings(v_tds, v_ph, v_turb, calibrate, temp_c)
+            payload = {
+                "tds": tds,
+                "ph": ph,
+                "turbidity": turbidity,
+                "temperature_c": temp_c,
+                "deviceId": platform.node() or "unknown",
+                "client_ts": datetime.now(timezone.utc).isoformat(),
+            }
+
+            if push_with_retries(url, api_key, payload):
+                failures = 0
+            else:
+                failures += 1
+
+            elapsed = time.monotonic() - cycle_start
+            _sleep_or_stop(max(0.5, interval - elapsed))
+        except Exception as exc:  # noqa: BLE001 - the loop must never crash
+            failures += 1
+            backoff = min(60.0, float(2 ** min(failures, 6)))
+            logger.warning("Cycle failed (%s); retrying in %.0fs", exc, backoff)
+            _sleep_or_stop(backoff)
+
+    logger.info("Sensor push client stopped.")
+
+
+def _sleep_or_stop(seconds: float) -> None:
+    end = time.monotonic() + max(0.0, seconds)
+    while not _stop_requested and time.monotonic() < end:
+        time.sleep(min(0.5, end - time.monotonic()))
+
+
+if __name__ == "__main__":
+    main()

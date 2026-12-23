@@ -2081,6 +2081,41 @@
         pollAndMaintainConnection(true);
       });
 
+      // Cloud push stream: the Pi POSTs readings to /api/sensors/ingest and
+      // we poll the latest stored reading here. Fresh (<10s) readings drive
+      // the same dashboard updates as direct Pi telemetry.
+      let cloudLive = false;
+      let lastCloudTimestamp = null;
+      async function pollLatestSensors(){
+        try {
+          const res = await fetch('/api/sensors/latest', { cache: 'no-store' });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const result = await res.json();
+          if (result.fresh && result.data) {
+            cloudLive = true;
+            if (result.data.timestamp !== lastCloudTimestamp) {
+              lastCloudTimestamp = result.data.timestamp;
+              applyPiTelemetry(result.data);
+              kioskRuntime.source = 'cloud-push';
+            }
+          } else if (cloudLive) {
+            cloudLive = false;
+            lastCloudTimestamp = null;
+            if (piEls.pill) piEls.pill.dataset.live = 'false';
+            if (piEls.pillText) piEls.pillText.textContent = `Pi Offline · last seen ${result.ageSec ?? '?'}s ago`;
+            if (piEls.liveMode) piEls.liveMode.textContent = 'Preview · Sample data';
+            if (piEls.liveStamp) piEls.liveStamp.textContent = 'Demo preview';
+          }
+        } catch (_) {
+          if (cloudLive) {
+            cloudLive = false;
+            lastCloudTimestamp = null;
+            if (piEls.pill) piEls.pill.dataset.live = 'false';
+            if (piEls.pillText) piEls.pillText.textContent = 'Pi Offline';
+          }
+        }
+      }
+
       const initialise = async () => {
         positionGlider(false);
         el.switch.classList.add('is-ready');
@@ -2097,6 +2132,8 @@
         kioskRuntime.apiUrl = initialUrl;
         if (piEls.urlInput && initialUrl) piEls.urlInput.value = initialUrl;
         pollAndMaintainConnection(false);
+        pollLatestSensors();
+        setInterval(pollLatestSensors, 3000);
       };
 
       if (document.fonts && document.fonts.ready) {

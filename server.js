@@ -1,4 +1,5 @@
 const fs = require('fs');
+const crypto = require('crypto');
 require('dotenv').config();
 const localEnvPath = require('path').join(__dirname, '.env.local');
 if(fs.existsSync(localEnvPath)){
@@ -696,6 +697,11 @@ app.get('/api/config', (req, res) => {
 });
 
 app.get('/api/pi/status', async (req, res) => {
+  const cloudLatest = await loadLatestReading().catch(() => null);
+  if(cloudLatest && isFreshReading(cloudLatest)){
+    res.json({ connected: true, piApiUrl: '', source: 'cloud', data: toTelemetryData(cloudLatest) });
+    return;
+  }
   const custom = typeof req.query.url === 'string' ? req.query.url.trim().replace(/\/+$/, '') : '';
   const allowCustom = custom && !(IS_CLOUD && isPrivateOrLocalHost(custom));
   const baseCandidates = getPiCandidates();
@@ -719,7 +725,182 @@ app.get('/api/pi/status', async (req, res) => {
 
 app.get('/api/health', (req, res) => {
   const { provider } = resolveProvider();
-  res.json({ ok: true, configured: provider !== 'local', mode: provider, env: IS_CLOUD ? 'production' : 'local' });
+  res.json({
+    ok: true,
+    configured: provider !== 'local',
+    mode: provider,
+    env: IS_CLOUD ? 'production' : 'local',
+    sensorStore: sensorStoreMode(),
+    sensorIngestConfigured: Boolean((process.env.SENSOR_INGEST_KEY || '').trim())
+  });
+});
+
+// --- Cloud sensor push ingest (Raspberry Pi -> Vercel) ---
+// Persistence: MongoDB Atlas via MONGODB_URI when configured (single env
+// var, stateless-safe on Vercel). Without it, an in-memory copy is kept --
+// suitable for local localhost dev only; it resets on cold starts.
+let memoryLatestReading = null;
+
+function sensorStoreMode(){
+  return process.env.MONGODB_URI ? 'mongodb' : 'memory';
+}
+
+async function getSensorCollection(){
+  const uri = (process.env.MONGODB_URI || '').trim();
+  if(!uri) return null;
+  if(!global.__sensorMongoPromise){
+    const { MongoClient } = require('mongodb');
+    const client = new MongoClient(uri, { serverSelectionTimeoutMS: 4000, maxPoolSize: 2 });
+    global.__sensorMongoPromise = client.connect()
+      .then(() => client)
+      .catch((err) => { global.__sensorMongoPromise = null; throw err; });
+  }
+  const client = await global.__sensorMongoPromise;
+  return client.db().collection('sensors');
+}
+
+function classifyWater(tds, ph, turbidity){
+  // Mirrors pi_edge/server.py (Decree 458/2007 rules + quality score).
+  let label = 'No Filter';
+  if(tds >= 600) label = '7-Stage RO';
+  else if(turbidity > 5) label = '5-Stage';
+  else if(turbidity > 1) label = '3-Stage';
+  let score = 100.0;
+  if(tds > 300) score -= Math.min(42.0, (tds - 300.0) * 0.045);
+  else if(tds < 50) score -= 8.0;
+  if(ph < 6.5) score -= Math.min(22.0, (6.5 - ph) * 18.0);
+  else if(ph > 8.5) score -= Math.min(22.0, (ph - 8.5) * 18.0);
+  if(turbidity > 1.0) score -= Math.min(36.0, (turbidity - 1.0) * 4.5);
+  return { score: Math.max(5, Math.min(100, Math.round(score))), filter_label: label, confidence: 95 };
+}
+
+function toTelemetryData(doc){
+  const history = Array.isArray(doc.history) ? doc.history : [];
+  return {
+    tds: doc.tds,
+    ph: doc.ph,
+    turbidity: doc.turbidity,
+    score: doc.score,
+    confidence: doc.confidence,
+    filter_label: doc.filter_label,
+    timestamp: doc.receivedAt,
+    hardware_mode: 'live',
+    source: 'cloud-push',
+    trend: {
+      tds: history.map(h => h.tds),
+      ph: history.map(h => h.ph),
+      turbidity: history.map(h => h.turbidity)
+    }
+  };
+}
+
+function isFreshReading(doc){
+  if(!doc || !doc.receivedAt) return false;
+  const ageMs = Date.now() - new Date(doc.receivedAt).getTime();
+  return Number.isFinite(ageMs) && ageMs >= 0 && ageMs <= 10000;
+}
+
+async function loadLatestReading(){
+  try {
+    const col = await getSensorCollection();
+    if(col){
+      const doc = await col.findOne({ _id: 'latest' });
+      if(doc) return doc;
+    }
+  } catch(err) {
+    console.warn('Sensor store read failed, using memory fallback:', err.message);
+  }
+  return memoryLatestReading;
+}
+
+async function storeLatestReading(doc){
+  const prev = await loadLatestReading().catch(() => null);
+  const prevHistory = prev && Array.isArray(prev.history) ? prev.history : [];
+  const history = [...prevHistory, { tds: doc.tds, ph: doc.ph, turbidity: doc.turbidity, receivedAt: doc.receivedAt }].slice(-12);
+  const record = { ...doc, history };
+  try {
+    const col = await getSensorCollection();
+    if(col){
+      await col.updateOne({ _id: 'latest' }, { $set: record }, { upsert: true });
+      memoryLatestReading = record;
+      return sensorStoreMode();
+    }
+  } catch(err) {
+    console.warn('Sensor store write failed, using memory fallback:', err.message);
+  }
+  memoryLatestReading = record;
+  return 'memory';
+}
+
+function isAuthorizedIngest(key){
+  const expected = (process.env.SENSOR_INGEST_KEY || '').trim();
+  if(!expected || !key) return false;
+  const a = Buffer.from(String(key));
+  const b = Buffer.from(expected);
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
+app.post('/api/sensors/ingest', async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  if(!(process.env.SENSOR_INGEST_KEY || '').trim()){
+    res.status(503).json({ error: 'sensor_ingest_not_configured' });
+    return;
+  }
+  const bearer = (req.headers.authorization || '').replace(/^Bearer\s+/i, '').trim();
+  const headerKey = String(req.headers['x-api-key'] || '').trim();
+  if(!isAuthorizedIngest(bearer || headerKey)){
+    res.status(401).json({ error: 'unauthorized' });
+    return;
+  }
+  const body = req.body || {};
+  const ranges = { tds: [0, 10000], ph: [0, 14], turbidity: [0, 1000] };
+  const values = {};
+  for(const field of Object.keys(ranges)){
+    const raw = body[field];
+    const num = typeof raw === 'number' ? raw : Number(raw);
+    if(raw === undefined || raw === null || raw === '' || !Number.isFinite(num)){
+      res.status(400).json({ error: 'missing_or_invalid_field', field });
+      return;
+    }
+    const [min, max] = ranges[field];
+    if(num < min || num > max){
+      res.status(422).json({ error: 'out_of_range', field, min, max });
+      return;
+    }
+    values[field] = num;
+  }
+  const tds = Math.round(values.tds * 10) / 10;
+  const ph = Math.round(values.ph * 100) / 100;
+  const turbidity = Math.round(values.turbidity * 100) / 100;
+  const classified = classifyWater(tds, ph, turbidity);
+  const deviceId = typeof body.deviceId === 'string' ? body.deviceId.slice(0, 64) : 'unknown';
+  const doc = {
+    tds, ph, turbidity,
+    score: classified.score,
+    confidence: classified.confidence,
+    filter_label: classified.filter_label,
+    receivedAt: new Date().toISOString(),
+    deviceId
+  };
+  const store = await storeLatestReading(doc);
+  res.status(200).json({ ok: true, receivedAt: doc.receivedAt, store });
+});
+
+app.get('/api/sensors/latest', async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const doc = await loadLatestReading().catch(() => null);
+  if(!doc){
+    res.json({ ok: true, fresh: false, ageSec: null, store: sensorStoreMode(), data: null });
+    return;
+  }
+  const ageSec = Math.max(0, Math.round((Date.now() - new Date(doc.receivedAt).getTime()) / 1000));
+  res.json({
+    ok: true,
+    fresh: isFreshReading(doc),
+    ageSec,
+    store: sensorStoreMode(),
+    data: toTelemetryData(doc)
+  });
 });
 
 process.on('uncaughtException', (err) => console.error('Uncaught exception:', err));
