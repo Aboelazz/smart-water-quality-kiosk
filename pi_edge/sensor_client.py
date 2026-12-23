@@ -286,7 +286,7 @@ def poll_and_drive_pumps(base: str, api_key: str, relays: dict[int, Any] | None,
     req = urllib.request.Request(f"{base}/commands?status=pending", method="GET")
     req.add_header("Authorization", f"Bearer {api_key}")
     try:
-        with urllib.request.urlopen(req, timeout=5) as resp:
+        with _open(req, timeout=5) as resp:
             data = json.loads(resp.read().decode("utf-8", "replace"))
     except Exception as exc:  # noqa: BLE001
         logger.warning("Command poll failed: %s", exc)
@@ -314,6 +314,36 @@ def poll_and_drive_pumps(base: str, api_key: str, relays: dict[int, Any] | None,
         break
 
 
+_opener_direct = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+_preferred_via_proxy = False
+
+
+def _open(req: urllib.request.Request, timeout: float = HTTP_TIMEOUT_S):
+    """Open a request preferring the last path that worked.
+
+    Direct connection first (works on any normal router/Wi-Fi network);
+    if that fails at the network level, fall back to the environment
+    proxy (the laptop-cable setup). HTTPError responses are re-raised
+    immediately since the server was reachable.
+    """
+    global _preferred_via_proxy
+    order = ["proxy", "direct"] if _preferred_via_proxy else ["direct", "proxy"]
+    last_exc: Exception | None = None
+    for mode in order:
+        try:
+            opener = _opener_direct if mode == "direct" else urllib.request.build_opener()
+            resp = opener.open(req, timeout=timeout)
+            _preferred_via_proxy = mode == "proxy"
+            return resp
+        except urllib.error.HTTPError:
+            _preferred_via_proxy = mode == "proxy"
+            raise
+        except Exception as exc:  # noqa: BLE001 - connectivity issues only
+            last_exc = exc
+    assert last_exc is not None
+    raise last_exc
+
+
 def post_reading(url: str, api_key: str, payload: dict[str, Any]) -> tuple[int, str]:
     """POST one reading. Returns (status, body). Raises on network errors."""
     data = json.dumps(payload).encode("utf-8")
@@ -322,7 +352,7 @@ def post_reading(url: str, api_key: str, payload: dict[str, Any]) -> tuple[int, 
     req.add_header("Authorization", f"Bearer {api_key}")
     req.add_header("X-API-Key", api_key)
     try:
-        with urllib.request.urlopen(req, timeout=HTTP_TIMEOUT_S) as resp:
+        with _open(req, timeout=HTTP_TIMEOUT_S) as resp:
             return resp.status, resp.read().decode("utf-8", "replace")
     except urllib.error.HTTPError as exc:
         return exc.code, exc.read().decode("utf-8", "replace")[:300]
