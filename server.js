@@ -903,6 +903,182 @@ app.get('/api/sensors/latest', async (req, res) => {
   });
 });
 
+// --- Pump commands (website -> Pi) ---
+// The Pi polls pending commands every cycle and drives relays IN1 (GPIO17,
+// fill pump) and IN2 (GPIO27, drain pump) for exactly 15 seconds each.
+// One pump at a time; pending commands older than 45s expire unexecuted.
+const PUMP_DURATION_SEC = 15;
+const COMMAND_EXPIRY_MS = 45000;
+let memoryCommands = [];
+
+async function getCommandsCollection(){
+  const uri = (process.env.MONGODB_URI || '').trim();
+  if(!uri) return null;
+  if(!global.__sensorMongoPromise){
+    const { MongoClient } = require('mongodb');
+    const client = new MongoClient(uri, { serverSelectionTimeoutMS: 4000, maxPoolSize: 2 });
+    global.__sensorMongoPromise = client.connect()
+      .then(() => client)
+      .catch((err) => { global.__sensorMongoPromise = null; throw err; });
+  }
+  const client = await global.__sensorMongoPromise;
+  return client.db().collection('commands');
+}
+
+function publicCommand(doc){
+  if(!doc) return null;
+  return {
+    id: String(doc._id),
+    pump: doc.pump,
+    durationSec: doc.durationSec,
+    status: doc.status,
+    createdAt: doc.createdAt,
+    startedAt: doc.startedAt || null,
+    finishedAt: doc.finishedAt || null
+  };
+}
+
+async function loadLatestCommand(){
+  try {
+    const col = await getCommandsCollection();
+    if(col){
+      const docs = await col.find({}).sort({ createdAt: -1 }).limit(1).toArray();
+      if(docs.length) return docs[0];
+    }
+  } catch(err) {
+    console.warn('Command store read failed, using memory fallback:', err.message);
+  }
+  return memoryCommands.length ? memoryCommands[memoryCommands.length - 1] : null;
+}
+
+async function listPendingCommands(){
+  let pending = [];
+  try {
+    const col = await getCommandsCollection();
+    if(col){
+      pending = await col.find({ status: 'pending' }).sort({ createdAt: 1 }).toArray();
+    } else {
+      pending = memoryCommands.filter(c => c.status === 'pending');
+    }
+  } catch(err) {
+    console.warn('Command pending list failed, using memory fallback:', err.message);
+    pending = memoryCommands.filter(c => c.status === 'pending');
+  }
+  const fresh = [];
+  for(const cmd of pending){
+    if(Date.now() - new Date(cmd.createdAt).getTime() > COMMAND_EXPIRY_MS){
+      await updateCommandStatus(cmd._id, 'expired').catch(() => {});
+    } else {
+      fresh.push(cmd);
+    }
+  }
+  return fresh;
+}
+
+async function updateCommandStatus(id, status){
+  const patch = { status };
+  const now = new Date().toISOString();
+  if(status === 'running') patch.startedAt = now;
+  if(status === 'done' || status === 'failed' || status === 'expired') patch.finishedAt = now;
+  try {
+    const col = await getCommandsCollection();
+    if(col){
+      await col.updateOne({ _id: String(id) }, { $set: patch });
+      return col.findOne({ _id: String(id) });
+    }
+  } catch(err) {
+    console.warn('Command status update failed, using memory fallback:', err.message);
+  }
+  const mem = memoryCommands.find(c => String(c._id) === String(id));
+  if(mem){ Object.assign(mem, patch); return mem; }
+  return null;
+}
+
+function controlKeyFrom(req){
+  const bearer = (req.headers.authorization || '').replace(/^Bearer\s+/i, '').trim();
+  return bearer || String(req.headers['x-control-key'] || '').trim();
+}
+
+app.post('/api/sensors/commands', async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  if(!(process.env.SENSOR_INGEST_KEY || '').trim()){
+    res.status(503).json({ error: 'sensor_ingest_not_configured' });
+    return;
+  }
+  if(!isAuthorizedIngest(controlKeyFrom(req))){
+    res.status(401).json({ error: 'unauthorized' });
+    return;
+  }
+  const pump = Number((req.body || {}).pump);
+  if(pump !== 1 && pump !== 2){
+    res.status(400).json({ error: 'invalid_pump', detail: 'pump must be 1 (fill) or 2 (drain)' });
+    return;
+  }
+  const latest = await loadLatestCommand().catch(() => null);
+  if(latest && (latest.status === 'pending' || latest.status === 'running')
+     && Date.now() - new Date(latest.createdAt).getTime() < 90000){
+    res.status(409).json({ error: 'pump_busy', command: publicCommand(latest) });
+    return;
+  }
+  const doc = {
+    _id: crypto.randomUUID(),
+    pump,
+    durationSec: PUMP_DURATION_SEC,
+    status: 'pending',
+    createdAt: new Date().toISOString(),
+    startedAt: null,
+    finishedAt: null
+  };
+  try {
+    const col = await getCommandsCollection();
+    if(col) await col.insertOne(doc);
+    else memoryCommands.push(doc);
+  } catch(err) {
+    console.warn('Command store write failed, using memory fallback:', err.message);
+    memoryCommands.push(doc);
+  }
+  res.status(201).json({ ok: true, command: publicCommand(doc) });
+});
+
+app.get('/api/sensors/commands', async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  if(!isAuthorizedIngest(controlKeyFrom(req))){
+    res.status(401).json({ error: 'unauthorized' });
+    return;
+  }
+  const pending = await listPendingCommands().catch(() => []);
+  res.json({ ok: true, commands: pending.map(publicCommand) });
+});
+
+app.get('/api/sensors/commands/latest', async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  if(!isAuthorizedIngest(controlKeyFrom(req))){
+    res.status(401).json({ error: 'unauthorized' });
+    return;
+  }
+  const latest = await loadLatestCommand().catch(() => null);
+  res.json({ ok: true, command: publicCommand(latest) });
+});
+
+app.post('/api/sensors/commands/:id/status', async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  if(!isAuthorizedIngest(controlKeyFrom(req))){
+    res.status(401).json({ error: 'unauthorized' });
+    return;
+  }
+  const status = String((req.body || {}).status || '');
+  if(!['running', 'done', 'failed', 'expired'].includes(status)){
+    res.status(400).json({ error: 'invalid_status' });
+    return;
+  }
+  const updated = await updateCommandStatus(req.params.id, status).catch(() => null);
+  if(!updated){
+    res.status(404).json({ error: 'command_not_found' });
+    return;
+  }
+  res.json({ ok: true, command: publicCommand(updated) });
+});
+
 process.on('uncaughtException', (err) => console.error('Uncaught exception:', err));
 process.on('unhandledRejection', (err) => console.error('Unhandled rejection:', err));
 

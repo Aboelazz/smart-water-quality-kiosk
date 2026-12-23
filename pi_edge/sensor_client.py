@@ -241,6 +241,79 @@ def update_lcd(lcd: Any, tds: float, ph: float, turbidity: float, score: int, wo
         return False
 
 
+def init_relays() -> dict[int, Any]:
+    """Relay outputs: IN1=GPIO17 (fill pump), IN2=GPIO27 (drain pump).
+
+    Standard SRD relay boards are active-LOW, so active_high=False makes
+    device.on() energize the relay and device.off() release it.
+    """
+    from gpiozero import OutputDevice
+
+    devices = {
+        1: OutputDevice(17, active_high=False, initial_value=False),
+        2: OutputDevice(27, active_high=False, initial_value=False),
+    }
+    for dev in devices.values():
+        dev.off()
+    return devices
+
+
+def post_command_status(base: str, api_key: str, command_id: str, status: str) -> None:
+    try:
+        code, body = post_reading(f"{base}/commands/{command_id}/status", api_key, {"status": status})
+        if not (200 <= code < 300):
+            logger.warning("Command status %s for %s -> HTTP %d: %s", status, command_id[:8], code, body[:200])
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("Command status post failed (%s): %s", status, exc)
+
+
+def poll_and_drive_pumps(base: str, api_key: str, relays: dict[int, Any] | None,
+                         deadlines: dict[int, float], active: dict[int, str], simulate: bool) -> None:
+    """Expire finished runs, then start the oldest pending pump command."""
+    now = time.monotonic()
+    for pump in list(active.keys()):
+        if now >= deadlines.get(pump, 0.0):
+            cmd_id = active.pop(pump)
+            if relays and pump in relays:
+                try:
+                    relays[pump].off()
+                except Exception as exc:  # noqa: BLE001
+                    logger.warning("Pump %s relay off failed: %s", pump, exc)
+            logger.info("Pump %s finished its run, relay off", pump)
+            post_command_status(base, api_key, cmd_id, "done")
+            deadlines[pump] = 0.0
+
+    req = urllib.request.Request(f"{base}/commands?status=pending", method="GET")
+    req.add_header("Authorization", f"Bearer {api_key}")
+    try:
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            data = json.loads(resp.read().decode("utf-8", "replace"))
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("Command poll failed: %s", exc)
+        return
+
+    for cmd in data.get("commands", []):
+        pump = int(cmd.get("pump", 0))
+        cmd_id = str(cmd.get("id", ""))
+        if pump not in (1, 2) or not cmd_id:
+            continue
+        if any(deadlines.get(p, 0.0) > now for p in (1, 2)):
+            continue  # another pump is running; leave pending for a later cycle
+        duration = float(cmd.get("durationSec") or 15)
+        if relays and pump in relays:
+            try:
+                relays[pump].on()
+            except Exception as exc:  # noqa: BLE001
+                logger.warning("Pump %s relay on failed: %s", pump, exc)
+                post_command_status(base, api_key, cmd_id, "failed")
+                continue
+        logger.info("Pump %s started for %.0fs (command %s%s)", pump, duration, cmd_id[:8], " [simulated]" if simulate else "")
+        deadlines[pump] = now + duration
+        active[pump] = cmd_id
+        post_command_status(base, api_key, cmd_id, "running")
+        break
+
+
 def post_reading(url: str, api_key: str, payload: dict[str, Any]) -> tuple[int, str]:
     """POST one reading. Returns (status, body). Raises on network errors."""
     data = json.dumps(payload).encode("utf-8")
@@ -290,6 +363,10 @@ def main() -> None:
     failures = 0
     lcd = None
     lcd_warned = False
+    relays: dict[int, Any] | None = None
+    relays_warned = False
+    pump_deadlines: dict[int, float] = {1: 0.0, 2: 0.0}
+    active_pumps: dict[int, str] = {}
 
     logger.info("AQUA-EDGE sensor push client starting (no servo logic).")
     while not _stop_requested:
@@ -352,6 +429,18 @@ def main() -> None:
                 "client_ts": datetime.now(timezone.utc).isoformat(),
             }
 
+            if not simulate and relays is None:
+                try:
+                    relays = init_relays()
+                    logger.info("Pump relays initialized (IN1=GPIO17 fill, IN2=GPIO27 drain)")
+                    relays_warned = False
+                except Exception as exc:  # noqa: BLE001
+                    if not relays_warned:
+                        logger.warning("Pump relays unavailable (%s); pump commands will be skipped", exc)
+                        relays_warned = True
+            api_base = url.rsplit("/ingest", 1)[0] if "/ingest" in url else url.rstrip("/")
+            poll_and_drive_pumps(api_base, api_key, relays, pump_deadlines, active_pumps, simulate)
+
             if push_with_retries(url, api_key, payload):
                 failures = 0
             else:
@@ -365,6 +454,12 @@ def main() -> None:
             logger.warning("Cycle failed (%s); retrying in %.0fs", exc, backoff)
             _sleep_or_stop(backoff)
 
+    if relays:
+        for dev in relays.values():
+            try:
+                dev.off()
+            except Exception:
+                pass
     logger.info("Sensor push client stopped.")
 
 
