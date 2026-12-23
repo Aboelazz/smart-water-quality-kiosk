@@ -119,10 +119,15 @@ def init_ads_channels(config: dict[str, Any]) -> dict[str, Any]:
     i2c = busio.I2C(board.SCL, board.SDA)
     ads_addr = int(str(config["ads1115_address"]), 16)
     ads = ADS.ADS1115(i2c, address=ads_addr)
+
+    def pin(index: int) -> int:
+        # Older library versions expose ADS.P0..P3; current ones take raw pin numbers.
+        return getattr(ADS, f"P{index}", index)
+
     return {
-        "tds": AnalogIn(ads, ADS.P0),
-        "ph": AnalogIn(ads, ADS.P1),
-        "turbidity": AnalogIn(ads, ADS.P2),
+        "tds": AnalogIn(ads, pin(0)),
+        "ph": AnalogIn(ads, pin(1)),
+        "turbidity": AnalogIn(ads, pin(2)),
     }
 
 
