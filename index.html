@@ -907,79 +907,11 @@
     .pi-pill[data-live="true"] { background: rgba(22,163,106,0.12); color: #1D7A36; }
     .pi-pill-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 
-    .kiosk-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; margin-top: 18px; }
-    .kiosk-box { padding: 18px 20px; border-radius: 18px; background: #FAFAFC; border: 1px solid rgba(0,0,0,0.045); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; }
-    .kiosk-box-top { display: flex; align-items: center; gap: 14px; }
-    .kiosk-box-title { margin: 0; font-size: 13.5px; font-weight: 600; color: var(--ink); }
-    .gate-pill { display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: 999px; font-size: 11.5px; font-weight: 600; white-space: nowrap; background: rgba(0,0,0,0.06); color: var(--ink); }
-    .gate-pill[data-state="OPEN"] { background: rgba(22,163,106,0.14); color: #1D7A36; }
-    .gate-pill[data-state="PARTIAL"] { background: rgba(230,162,60,0.16); color: #A45A00; }
-    .gate-pill[data-state="CLOSED"] { background: rgba(22,119,200,0.1); color: #0F5FA8; }
-
-    .pot-layout { display: flex; flex-wrap: wrap; align-items: center; gap: 24px; width: 100%; }
-    .pot-dial-wrap { position: relative; width: 124px; height: 124px; flex: 0 0 auto; display: grid; place-items: center; }
-    .pot-dial-wrap svg { width: 100%; height: 100%; overflow: visible; }
-    .pot-dial-arc { transition: stroke-dashoffset 0.18s ease, stroke 0.2s ease; }
-    .pot-dial-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; pointer-events: none; }
-    .pot-pct-val { font-size: 24px; font-weight: 700; letter-spacing: -0.02em; color: var(--ink); line-height: 1.05; font-variant-numeric: tabular-nums; }
-    .pot-deg-val { margin-top: 3px; font-size: 11px; font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; }
-
-    .pot-controls { flex: 1 1 300px; min-width: 0; display: flex; flex-direction: column; gap: 14px; }
-    .pot-slider-wrap { display: flex; flex-direction: column; gap: 7px; }
-    .pot-slider {
-      --pot-pct: 0%;
-      -webkit-appearance: none;
-      appearance: none;
-      width: 100%;
-      height: 10px;
-      border-radius: 999px;
-      background: linear-gradient(to right, var(--blue) 0%, var(--blue) var(--pot-pct), rgba(0,0,0,0.09) var(--pot-pct), rgba(0,0,0,0.09) 100%);
-      outline: none;
-      cursor: pointer;
-    }
-    .pot-slider::-webkit-slider-thumb {
-      -webkit-appearance: none;
-      appearance: none;
-      width: 24px;
-      height: 24px;
-      border-radius: 50%;
-      background: #FFFFFF;
-      border: 2px solid var(--blue);
-      box-shadow: 0 3px 10px rgba(22,119,200,0.28);
-      cursor: grab;
-      transition: transform 0.12s ease;
-    }
-    .pot-slider::-webkit-slider-thumb:active { cursor: grabbing; transform: scale(1.1); }
-    .pot-slider::-moz-range-thumb {
-      width: 24px;
-      height: 24px;
-      border-radius: 50%;
-      background: #FFFFFF;
-      border: 2px solid var(--blue);
-      box-shadow: 0 3px 10px rgba(22,119,200,0.28);
-      cursor: grab;
-    }
-    .pot-ticks { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
-    .pot-presets { display: flex; flex-wrap: wrap; gap: 7px; }
-    .pot-preset { height: 30px; padding: 0 11px; border-radius: 999px; border: 1px solid rgba(0,0,0,0.08); background: #FFFFFF; color: var(--ink); font: inherit; font-size: 11.5px; font-weight: 500; cursor: pointer; transition: all 0.15s ease; }
-    .pot-preset:hover { background: #EEF4FF; border-color: rgba(22,119,200,0.3); color: var(--blue); }
-    .pot-preset[aria-pressed="true"] { background: var(--blue); border-color: transparent; color: #FFFFFF; }
-    .pot-jog-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-top: 10px; border-top: 1px solid rgba(0,0,0,0.05); }
-    .pot-jog-hint { width: 100%; margin: 0; font-size: 11.5px; color: var(--muted); }
-    .kiosk-btn-danger { color: #B42318; border-color: rgba(180,35,24,0.18); background: #FFF5F5; }
-    .kiosk-btn-danger:hover:not(:disabled) { background: #FFE6E6; }
-    .kiosk-btn.is-jogging { background: #1677C8; color: #FFFFFF; border-color: transparent; }
-
     .kiosk-btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 36px; padding: 0 15px; border-radius: 11px; border: 1px solid rgba(0,0,0,0.08); background: #FFFFFF; color: var(--ink); font: inherit; font-size: 12.5px; font-weight: 500; cursor: pointer; transition: background 0.16s ease, transform 0.12s ease, opacity 0.16s ease; }
     .kiosk-btn:hover:not(:disabled) { background: #F0F2F6; }
     .kiosk-btn:active:not(:disabled) { transform: scale(0.97); }
     .kiosk-btn:disabled { opacity: 0.55; cursor: not-allowed; }
-    .kiosk-btn-primary { background: var(--blue); border-color: transparent; color: #FFFFFF; box-shadow: 0 4px 12px rgba(22,119,200,0.22); }
-    .kiosk-btn-primary:hover:not(:disabled) { background: #0062C4; }
     .kiosk-btn-subtle { height: 32px; padding: 0 12px; font-size: 12px; }
-    .kiosk-spinner { width: 14px; height: 14px; border: 2px solid currentColor; border-top-color: transparent; border-radius: 50%; animation: kioskSpin 0.65s linear infinite; }
-    .kiosk-spinner[hidden] { display: none; }
-    @keyframes kioskSpin { to { transform: rotate(360deg); } }
 
     .action-toast { position: fixed; right: 24px; bottom: 28px; z-index: 1050; max-width: 340px; padding: 11px 16px; border-radius: 14px; background: rgba(16,42,67,0.92); color: #FFFFFF; font-size: 12.5px; font-weight: 500; box-shadow: 0 12px 28px rgba(0,0,0,0.18); backdrop-filter: blur(12px); }
     .action-toast[data-tone="error"] { background: rgba(180,35,24,0.94); }
@@ -1248,10 +1180,6 @@
         padding-bottom: 8px;
       }
 
-      .pot-preset {
-        min-height: 40px;
-      }
-
       .kiosk-btn,
       .kiosk-btn-subtle {
         min-height: 44px;
@@ -1274,9 +1202,6 @@
         font-size: 38px;
       }
 
-      .pot-ticks {
-        font-size: 10px;
-      }
     }
 
     @media (max-width: 380px) {
@@ -1560,8 +1485,8 @@
       <div class="kiosk-header">
         <div class="kiosk-title-group">
           <div>
-            <h2 class="kiosk-title">Raspberry Pi 4 &amp; Sample Gate Control</h2>
-            <p class="kiosk-subtitle">Raspberry Pi 4 · GPIO 18 (360° Servo) · ADS1115 (A0 TDS, A1 pH, A2 Turbidity) · 16x2 I2C LCD</p>
+            <h2 class="kiosk-title">Raspberry Pi 4 Connection</h2>
+            <p class="kiosk-subtitle">Raspberry Pi 4 · ADS1115 (A0 TDS, A1 pH, A2 Turbidity) · 16x2 I2C LCD</p>
           </div>
         </div>
         <div class="pi-connect-row">
@@ -1574,61 +1499,6 @@
         </div>
       </div>
 
-      <div class="kiosk-grid">
-        <div class="kiosk-box" style="flex-direction: column; align-items: stretch;">
-          <div class="kiosk-box-top" style="justify-content: space-between; width: 100%;">
-            <div>
-              <h3 class="kiosk-box-title">Sample Gate Potentiometer Control (360° Servo)</h3>
-            </div>
-            <div style="display:flex; align-items:center; gap:8px;">
-              <span class="kiosk-spinner" id="gateSpinner" hidden aria-hidden="true" style="color: var(--blue);"></span>
-              <span class="gate-pill" id="gateStatusPill" data-state="CLOSED">CLOSED · 0%</span>
-            </div>
-          </div>
-
-          <div class="pot-layout">
-            <div class="pot-dial-wrap" aria-hidden="true">
-              <svg viewBox="0 0 120 120">
-                <circle cx="60" cy="60" r="48" fill="none" stroke="rgba(0,0,0,0.08)" stroke-width="10" stroke-linecap="round" stroke-dasharray="226.19 301.59" transform="rotate(135 60 60)"/>
-                <circle id="gateDialArc" class="pot-dial-arc" cx="60" cy="60" r="48" fill="none" stroke="#1677C8" stroke-width="10" stroke-linecap="round" stroke-dasharray="226.19 301.59" stroke-dashoffset="226.19" transform="rotate(135 60 60)"/>
-              </svg>
-              <div class="pot-dial-center">
-                <span class="pot-pct-val" id="gatePctLabel">0%</span>
-                <span class="pot-deg-val" id="gateAngleLabel">0° / 360°</span>
-              </div>
-            </div>
-
-            <div class="pot-controls">
-              <div class="pot-slider-wrap">
-                <input class="pot-slider" id="gateSlider" type="range" min="0" max="100" step="1" value="0" aria-label="Sample gate opening percentage" />
-                <div class="pot-ticks">
-                  <span>0% Closed</span>
-                  <span>25%</span>
-                  <span>50% Half</span>
-                  <span>75%</span>
-                  <span>100% Open</span>
-                </div>
-              </div>
-
-              <div class="pot-presets" role="group" aria-label="Quick gate positions">
-                <button class="pot-preset" type="button" data-pos="0" aria-pressed="true">0% Closed</button>
-                <button class="pot-preset" type="button" data-pos="25" aria-pressed="false">25%</button>
-                <button class="pot-preset" type="button" data-pos="50" aria-pressed="false">50% Half</button>
-                <button class="pot-preset" type="button" data-pos="75" aria-pressed="false">75%</button>
-                <button class="pot-preset" type="button" data-pos="100" aria-pressed="false">100% Open</button>
-              </div>
-
-              <div class="pot-jog-row">
-                <p class="pot-jog-hint">Or hold to jog the 360° servo until it reaches the desired opening:</p>
-                <button class="kiosk-btn kiosk-btn-subtle" id="gateJogCloseBtn" type="button">◀ Hold to Close</button>
-                <button class="kiosk-btn kiosk-btn-subtle kiosk-btn-danger" id="gateJogStopBtn" type="button">■ Stop</button>
-                <button class="kiosk-btn kiosk-btn-subtle kiosk-btn-primary" id="gateJogOpenBtn" type="button">Hold to Open ▶</button>
-                <button class="kiosk-btn kiosk-btn-subtle" id="gateZeroBtn" type="button" title="Mark current physical position as 0% closed">Set Current as 0%</button>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
     </section>
 
     <footer class="page-footer">
@@ -2041,28 +1911,14 @@
         pillText: document.getElementById('piConnectionText'),
         urlInput: document.getElementById('piUrlInput'),
         connectBtn: document.getElementById('piConnectBtn'),
-        gatePill: document.getElementById('gateStatusPill'),
-        gateSpinner: document.getElementById('gateSpinner'),
-        gateDialArc: document.getElementById('gateDialArc'),
-        gatePctLabel: document.getElementById('gatePctLabel'),
-        gateAngleLabel: document.getElementById('gateAngleLabel'),
-        gateSlider: document.getElementById('gateSlider'),
-        gatePresets: Array.from(document.querySelectorAll('.pot-preset')),
-        jogCloseBtn: document.getElementById('gateJogCloseBtn'),
-        jogStopBtn: document.getElementById('gateJogStopBtn'),
-        jogOpenBtn: document.getElementById('gateJogOpenBtn'),
-        zeroBtn: document.getElementById('gateZeroBtn'),
         toast: document.getElementById('actionToast'),
         liveStamp: document.querySelector('.live-status strong'),
         liveMode: document.getElementById('liveModeLabel')
       };
 
-      const DIAL_ARC_LEN = 226.19;
       const kioskRuntime = {
         apiUrl: '',
         live: false,
-        gateState: 'CLOSED',
-        gatePosition: 0,
         source: 'preview',
         ws: null,
         reconnectTimer: null,
@@ -2077,39 +1933,6 @@
         piEls.toast.hidden = false;
         clearTimeout(kioskRuntime.toastTimer);
         kioskRuntime.toastTimer = setTimeout(() => { piEls.toast.hidden = true; }, 3400);
-      }
-
-      function renderGatePosition(positionPct, stateStr) {
-        const pct = Math.max(0, Math.min(100, Math.round(Number(positionPct) || 0)));
-        const st = stateStr
-          ? String(stateStr).toUpperCase()
-          : (pct <= 1 ? 'CLOSED' : (pct >= 99 ? 'OPEN' : 'PARTIAL'));
-        const deg = Math.round((pct / 100) * 360);
-
-        kioskRuntime.gatePosition = pct;
-        kioskRuntime.gateState = st;
-
-        if (piEls.gateSlider) {
-          piEls.gateSlider.value = String(pct);
-          piEls.gateSlider.style.setProperty('--pot-pct', `${pct}%`);
-        }
-        if (piEls.gateDialArc) {
-          piEls.gateDialArc.style.strokeDashoffset = String(DIAL_ARC_LEN * (1 - pct / 100));
-          piEls.gateDialArc.style.stroke = st === 'OPEN' ? '#16A36A' : (st === 'PARTIAL' ? '#E6A23C' : '#1677C8');
-        }
-        if (piEls.gatePctLabel) piEls.gatePctLabel.textContent = `${pct}%`;
-        if (piEls.gateAngleLabel) piEls.gateAngleLabel.textContent = `${deg}° / 360°`;
-
-        if (piEls.gatePill) {
-          piEls.gatePill.dataset.state = st;
-          if (st === 'OPEN') piEls.gatePill.textContent = `OPEN · ${pct}%`;
-          else if (st === 'PARTIAL') piEls.gatePill.textContent = `PARTIAL · ${pct}%`;
-          else piEls.gatePill.textContent = `CLOSED · ${pct}%`;
-        }
-
-        piEls.gatePresets.forEach((btn) => {
-          btn.setAttribute('aria-pressed', String(Number(btn.dataset.pos) === pct));
-        });
       }
 
       function recommendationCopy(label) {
@@ -2169,10 +1992,6 @@
         updateSensor('ph', { value: data.ph, trend: phTrend }, 1, phStatus);
         updateSensor('turbidity', { value: data.turbidity, trend: turbTrend }, 1, turbidityStatus);
 
-        const fallbackPos = data.gate_position !== undefined
-          ? data.gate_position
-          : (data.gate_state === 'OPEN' ? 100 : 0);
-        renderGatePosition(fallbackPos, data.gate_state);
       }
 
       function scheduleReconnect() {
@@ -2255,80 +2074,6 @@
         }
       }
 
-      function setPotControlsDisabled(disabled) {
-        if (piEls.gateSlider) piEls.gateSlider.disabled = disabled;
-        piEls.gatePresets.forEach(b => { b.disabled = disabled; });
-      }
-
-      async function setGatePosition(targetPct) {
-        const pct = Math.max(0, Math.min(100, Math.round(Number(targetPct) || 0)));
-        renderGatePosition(pct);
-
-        if (!kioskRuntime.live || !kioskRuntime.apiUrl) {
-          showToast(`Preview: ${pct}% (${Math.round((pct / 100) * 360)}°) — connect the Raspberry Pi 4 to drive the servo`);
-          return;
-        }
-
-        setPotControlsDisabled(true);
-        if (piEls.gateSpinner) piEls.gateSpinner.hidden = false;
-        try {
-          const res = await fetch(`${kioskRuntime.apiUrl}/api/gate/position`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ position: pct })
-          });
-          if (!res.ok) throw new Error(`Gate API returned ${res.status}`);
-          const data = await res.json();
-          if (data.status) applyPiTelemetry(data.status);
-          else renderGatePosition(data.gate_position ?? pct, data.gate_state);
-          showToast(`Gate set to ${Math.round(data.gate_position ?? pct)}%`);
-        } catch (err) {
-          showToast(err.message || 'Gate position command failed (Pi offline)', 'error');
-        } finally {
-          if (piEls.gateSpinner) piEls.gateSpinner.hidden = true;
-          setPotControlsDisabled(false);
-        }
-      }
-
-      async function sendJog(action, btnEl) {
-        if (!kioskRuntime.live || !kioskRuntime.apiUrl) {
-          if (action !== 'stop') showToast('Connect the Raspberry Pi 4 first for manual servo control', 'error');
-          return;
-        }
-        [piEls.jogOpenBtn, piEls.jogCloseBtn].forEach(b => b?.classList.remove('is-jogging'));
-        if (action !== 'stop' && btnEl) btnEl.classList.add('is-jogging');
-        try {
-          const res = await fetch(`${kioskRuntime.apiUrl}/api/gate/jog`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ action })
-          });
-          if (!res.ok) throw new Error(`Jog API returned ${res.status}`);
-          const data = await res.json();
-          if (data.status) applyPiTelemetry(data.status);
-          else if (data.gate_position !== undefined) renderGatePosition(data.gate_position, data.gate_state);
-        } catch (err) {
-          if (action !== 'stop') showToast(err.message || 'Jog failed', 'error');
-        }
-      }
-
-      async function calibrateGateZero() {
-        renderGatePosition(0, 'CLOSED');
-        if (!kioskRuntime.live || !kioskRuntime.apiUrl) {
-          showToast('Current position set as 0% (closed) locally');
-          return;
-        }
-        try {
-          const res = await fetch(`${kioskRuntime.apiUrl}/api/gate/calibrate-zero`, { method: 'POST' });
-          if (!res.ok) throw new Error(`Calibrate API returned ${res.status}`);
-          const data = await res.json();
-          if (data.status) applyPiTelemetry(data.status);
-          showToast('Physical position set as 0% (closed)');
-        } catch (err) {
-          showToast(err.message || 'Calibration failed', 'error');
-        }
-      }
-
       piEls.connectBtn?.addEventListener('click', () => {
         const val = (piEls.urlInput?.value || '').trim().replace(/\/+$/, '');
         kioskRuntime.apiUrl = val;
@@ -2336,45 +2081,10 @@
         pollAndMaintainConnection(true);
       });
 
-      piEls.gateSlider?.addEventListener('input', (e) => {
-        renderGatePosition(e.target.value);
-      });
-      piEls.gateSlider?.addEventListener('change', (e) => {
-        setGatePosition(e.target.value);
-      });
-      piEls.gatePresets.forEach((btn) => {
-        btn.addEventListener('click', () => setGatePosition(btn.dataset.pos));
-      });
-
-      function bindHoldJog(btn, dir) {
-        if (!btn) return;
-        let active = false;
-        const start = (ev) => {
-          ev.preventDefault();
-          if (active) return;
-          active = true;
-          sendJog(dir, btn);
-        };
-        const stop = () => {
-          if (!active) return;
-          active = false;
-          sendJog('stop', btn);
-        };
-        btn.addEventListener('pointerdown', start);
-        btn.addEventListener('pointerup', stop);
-        btn.addEventListener('pointerleave', stop);
-        btn.addEventListener('pointercancel', stop);
-      }
-      bindHoldJog(piEls.jogCloseBtn, 'close');
-      bindHoldJog(piEls.jogOpenBtn, 'open');
-      piEls.jogStopBtn?.addEventListener('click', () => sendJog('stop'));
-      piEls.zeroBtn?.addEventListener('click', calibrateGateZero);
-
       const initialise = async () => {
         positionGlider(false);
         el.switch.classList.add('is-ready');
         renderState('optimal');
-        renderGatePosition(0, 'CLOSED');
 
         let initialUrl = '';
         try { initialUrl = localStorage.getItem('piApiUrl') || ''; } catch (_) {}
@@ -2612,8 +2322,6 @@
           quality: document.getElementById('qualityLabel')?.textContent,
           recommendation: document.getElementById('recommendationTitle')?.textContent,
           confidence: document.getElementById('confidenceText')?.textContent,
-          gateState: window.__waterKioskState?.gateState || 'CLOSED',
-          gatePosition: window.__waterKioskState?.gatePosition ?? 0,
           source: window.__waterKioskState?.source || 'preview'
         };
       }
