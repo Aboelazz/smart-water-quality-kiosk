@@ -53,6 +53,8 @@ logger = logging.getLogger("aqua-edge-sensor")
 DEFAULT_CONFIG: dict[str, Any] = {
     "i2c_bus": 1,
     "ads1115_address": "0x48",
+    "lcd_address": "0x27",
+    "lcd_fallback_address": "0x3F",
     "default_temp_c": 25.0,
 }
 
@@ -171,6 +173,74 @@ def convert_readings(v_tds: float, v_ph: float, v_turb: float, calibrate: dict[s
     return tds, ph, turbidity
 
 
+def classify_local(tds: float, ph: float, turbidity: float) -> tuple[int, str, str]:
+    """Mirror the server-side Decree 458/2007 classification + quality score.
+
+    Returns (score, filter_label, quality_word) where quality_word is one of
+    GOOD / NORMAL / BAD for the 16x2 LCD.
+    """
+    if tds >= 600.0:
+        label = "7-Stage RO"
+    elif turbidity > 5.0:
+        label = "5-Stage"
+    elif turbidity > 1.0:
+        label = "3-Stage"
+    else:
+        label = "No Filter"
+
+    score = 100.0
+    if tds > 300:
+        score -= min(42.0, (tds - 300.0) * 0.045)
+    elif tds < 50:
+        score -= 8.0
+    if ph < 6.5:
+        score -= min(22.0, (6.5 - ph) * 18.0)
+    elif ph > 8.5:
+        score -= min(22.0, (ph - 8.5) * 18.0)
+    if turbidity > 1.0:
+        score -= min(36.0, (turbidity - 1.0) * 4.5)
+    score_int = max(5, min(100, int(round(score))))
+
+    if score_int >= 85:
+        word = "GOOD"
+    elif score_int >= 60:
+        word = "NORMAL"
+    else:
+        word = "BAD"
+    return score_int, label, word
+
+
+def init_lcd(config: dict[str, Any]):
+    """Initialize the 16x2 I2C LCD (PCF8574), trying primary then fallback address."""
+    from RPLCD.i2c import CharLCD
+
+    last_exc: Exception | None = None
+    for addr_key in ("lcd_address", "lcd_fallback_address"):
+        try:
+            addr = int(str(config[addr_key]), 16)
+            lcd = CharLCD("PCF8574", addr, port=int(config["i2c_bus"]), cols=16, rows=2)
+            lcd.clear()
+            return lcd, addr
+        except Exception as exc:  # noqa: BLE001
+            last_exc = exc
+    raise last_exc or RuntimeError("LCD initialization failed")
+
+
+def update_lcd(lcd: Any, tds: float, ph: float, turbidity: float, score: int, word: str) -> bool:
+    """Render readings (line 1) and water quality verdict (line 2)."""
+    try:
+        line1 = f"TDS:{tds:.0f} pH:{ph:.1f}"[:16].ljust(16)
+        line2 = f"NTU:{turbidity:.1f} {word} {score}"[:16].ljust(16)
+        lcd.cursor_pos = (0, 0)
+        lcd.write_string(line1)
+        lcd.cursor_pos = (1, 0)
+        lcd.write_string(line2)
+        return True
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("LCD update failed: %s", exc)
+        return False
+
+
 def post_reading(url: str, api_key: str, payload: dict[str, Any]) -> tuple[int, str]:
     """POST one reading. Returns (status, body). Raises on network errors."""
     data = json.dumps(payload).encode("utf-8")
@@ -218,6 +288,8 @@ def main() -> None:
     calibrate = load_json(CALIBRATION_PATH, DEFAULT_CALIBRATION)
     channels: dict[str, Any] | None = None
     failures = 0
+    lcd = None
+    lcd_warned = False
 
     logger.info("AQUA-EDGE sensor push client starting (no servo logic).")
     while not _stop_requested:
@@ -255,6 +327,22 @@ def main() -> None:
             v_tds, v_ph, v_turb = read_median_voltages(channels if not simulate else None, calibrate)
             temp_c = float(config.get("default_temp_c", 25.0))
             tds, ph, turbidity = convert_readings(v_tds, v_ph, v_turb, calibrate, temp_c)
+
+            if not simulate:
+                if lcd is None:
+                    try:
+                        lcd, lcd_addr = init_lcd(config)
+                        logger.info("LCD initialized at 0x%02X", lcd_addr)
+                        lcd_warned = False
+                    except Exception as exc:  # noqa: BLE001
+                        if not lcd_warned:
+                            logger.warning("LCD unavailable (%s); continuing without display", exc)
+                            lcd_warned = True
+                if lcd is not None:
+                    lcd_score, _lcd_label, lcd_word = classify_local(tds, ph, turbidity)
+                    if not update_lcd(lcd, tds, ph, turbidity, lcd_score, lcd_word):
+                        lcd = None
+
             payload = {
                 "tds": tds,
                 "ph": ph,
