@@ -1001,9 +1001,9 @@ function controlKeyFrom(req){
 
 app.post('/api/sensors/commands', async (req, res) => {
   res.set('Cache-Control', 'no-store');
-  // Owner-operated from the dashboard buttons: no key prompt in the UI.
-  // Physical safety is enforced by the one-pump-at-a-time interlock below
-  // and the fixed 15-second auto-stop on the Pi.
+  // No key check here: the dashboard buttons create commands directly.
+  // Only one pump can be queued/running at a time (checked below), and the
+  // Pi always stops the relay after 15 seconds.
   const pump = Number((req.body || {}).pump);
   if(pump !== 1 && pump !== 2){
     res.status(400).json({ error: 'invalid_pump', detail: 'pump must be 1 (fill) or 2 (drain)' });

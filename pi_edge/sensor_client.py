@@ -1,25 +1,20 @@
 #!/usr/bin/env python3
-"""AQUA-EDGE sensor push client for Raspberry Pi 5.
+"""Sensor push client for Raspberry Pi 5.
 
-Samples ADS1115 channels (TDS=A0, pH=A1, Turbidity=A2), applies the exact
-calibration/conversions used by pi_edge/server.py, and PUSHES each reading
-over HTTPS to the Vercel dashboard ingest endpoint every ~3 seconds:
+Reads the ADS1115 (TDS=A0, pH=A1, Turbidity=A2), converts with the same
+calibration as pi_edge/server.py, shows readings on the LCD, and POSTs to
+the dashboard ingest endpoint every ~3 seconds. The Pi only makes outbound
+HTTPS connections, so it works behind NAT with a dynamic IP.
 
-    POST https://smart-water-quality-kiosk.vercel.app/api/sensors/ingest
+Wiring: ADS1115 VDD->Pin1 (3.3V), SDA->Pin3, SCL->Pin5, GND->Pin9.
+TDS is direct to A0. pH and turbidity go through 10k/10k dividers (x2 in code).
 
-The Pi is an outbound HTTPS client only — no inbound ports, no static IP
-needed. It works behind NAT / ICS regardless of the Pi's dynamic address.
-
-Wiring (Pi 5): ADS1115 VDD->Pin1 (3.3V), SDA->Pin3, SCL->Pin5, GND->Pin9.
-TDS direct to A0 (x1). pH (PH-4502C, 5V) via 10k/10k divider to A1 (x2).
-Turbidity (5V) via 10k/10k divider to A2 (x2). NO servo / GPIO18 logic here.
-
-Configuration is read every cycle from the process environment and an
-optional .env file next to this script (process env wins):
-    SENSOR_INGEST_KEY   required, must match Vercel
+Settings come from the environment or a .env file next to this script
+(environment wins):
+    SENSOR_INGEST_KEY   required, must match the server
     API_URL             default https://smart-water-quality-kiosk.vercel.app/api/sensors/ingest
     PUSH_INTERVAL_SEC   default 3
-    WATER_KIOSK_SIMULATE=1  use fixed simulated voltages when no ADC present
+    WATER_KIOSK_SIMULATE=1  test with fixed voltages instead of the ADC
 """
 
 from __future__ import annotations
