@@ -17,10 +17,13 @@ from __future__ import annotations
 import json
 import logging
 import math
+import warnings
 from pathlib import Path
 from typing import Any
 
 import numpy as np
+
+warnings.filterwarnings("ignore", message="X does not have valid feature names.*")
 
 logger = logging.getLogger("aqua-edge-ml")
 
@@ -131,8 +134,14 @@ def predict_potability(ph: float, tds: float, turbidity: float, temp_c: float = 
 
     if _load_model() and _model is not None:
         try:
-            prediction = int(_model.predict(x)[0])
-            probs = _model.predict_proba(x)[0]
+            try:
+                import pandas as pd
+
+                x_named = pd.DataFrame(x, columns=FEATURES)
+            except Exception:
+                x_named = x
+            prediction = int(_model.predict(x_named)[0])
+            probs = _model.predict_proba(x_named)[0]
             classes = [int(c) for c in getattr(_model, "classes_", _classes)]
             prob_potable = float(probs[classes.index(1)]) if 1 in classes else float(probs[-1])
             source = "logistic_regression.joblib"
