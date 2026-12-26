@@ -1,5 +1,6 @@
 const fs = require('fs');
 const crypto = require('crypto');
+const { applyCalibration } = require('./sensor_calibration');
 require('dotenv').config();
 const localEnvPath = require('path').join(__dirname, '.env.local');
 if(fs.existsSync(localEnvPath)){
@@ -869,9 +870,10 @@ app.post('/api/sensors/ingest', async (req, res) => {
     }
     values[field] = num;
   }
-  const tds = Math.round(values.tds * 10) / 10;
-  const ph = Math.round(values.ph * 100) / 100;
-  const turbidity = Math.round(values.turbidity * 100) / 100;
+  const calibrated = applyCalibration(values);
+  const tds = calibrated.tds;
+  const ph = calibrated.ph;
+  const turbidity = calibrated.turbidity;
   const classified = classifyWater(tds, ph, turbidity);
   const deviceId = typeof body.deviceId === 'string' ? body.deviceId.slice(0, 64) : 'unknown';
   const doc = {
