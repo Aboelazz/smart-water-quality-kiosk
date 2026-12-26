@@ -126,11 +126,12 @@ To put it on a Pi (flat layout in `~/water_kiosk`):
 ```bash
 scp pi_edge/sensor_client.py pi_edge/ml_predict.py pi_edge/config.json \
     pi_edge/calibration.json pi_edge/deploy_ml.sh pi_edge/apply_calibration.sh \
+    pi_edge/aqua-edge-sensor.service pi_edge/.env.example \
     pi@<pi-ip>:~/water_kiosk/
 scp -r pi_edge/models pi@<pi-ip>:~/water_kiosk/
 ssh pi@<pi-ip>
 cd ~/water_kiosk
-cp .env.example .env   # then set SENSOR_INGEST_KEY to the same value as Vercel
+cp .env.example .env   # skip if .env already exists; set SENSOR_INGEST_KEY to match Vercel
 python3 -m venv --system-site-packages venv
 venv/bin/pip install adafruit-blinka adafruit-circuitpython-ads1x15 RPLCD gpiozero lgpio smbus2
 sed "s/PI_USER_PLACEHOLDER/$USER/g" aqua-edge-sensor.service | sudo tee /etc/systemd/system/aqua-edge-sensor.service
@@ -139,6 +140,14 @@ sudo systemctl enable --now aqua-edge-sensor.service
 bash deploy_ml.sh          # checks deps, calibration v2, runs smoke tests, restarts service
 journalctl -u aqua-edge-sensor.service -f
 ```
+
+Updating an existing Pi: copy the same files (the `.env`, `venv/` and systemd
+service are already there) and run `bash deploy_ml.sh` on the Pi. It backs up
+the old `calibration.json`, upgrades it to v2, smoke-tests the model and
+restarts `aqua-edge-sensor.service`. The dashboard Edge AI panel switches from
+"Awaiting ML payload" to live potable/not-potable, confidence and Decree band
+as soon as the first v2 reading arrives (or after a browser refresh of the
+service worker cache `smart-water-v3`).
 
 `calibration.json` carries `"calibration_version": 2`, which tells the
 server the Pi already converted raw voltages using the probe constants
