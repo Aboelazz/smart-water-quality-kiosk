@@ -1,0 +1,171 @@
+{
+  "project": "AQUA-EDGE Smart Water Quality Analysis Kiosk - ML module",
+  "best_model_name": "Logistic Regression",
+  "selection_rule": "Highest mean F1 in 5-fold StratifiedGroupKFold CV on the TRAIN split only; test split used once afterwards.",
+  "features_for_prediction": [
+    "ph_compensated",
+    "tds_ppm_compensated",
+    "turbidity_ntu_filtered"
+  ],
+  "target": "potability",
+  "temperature_use": "Used only for compensation to 25 degC (script 01); not a model feature.",
+  "median_filter": {
+    "window": 5,
+    "type": "centred rolling median per group (offline training); causal median of recent readings on the live kiosk"
+  },
+  "temperature_compensation": {
+    "reference_c": 25.0,
+    "tds_coeff_per_c": 0.02,
+    "ph_coeff_per_c_per_ph_unit_from_7": 0.003
+  },
+  "egyptian_decree458_2007_thresholds": {
+    "ph_low": 6.5,
+    "ph_high": 8.5,
+    "tds_max": 1000.0,
+    "turbidity_max": 1.0
+  },
+  "validation": {
+    "method": "StratifiedGroupKFold(n_splits=5, shuffle=True, random_state=42) on train split",
+    "groups": "site/batch group_id - no group spans CV folds or train/test"
+  },
+  "n_train": 2762,
+  "n_test": 566,
+  "n_groups_train": 25,
+  "n_groups_test": 7,
+  "data": {
+    "baseline_rows": 3276,
+    "local_rows": 52,
+    "combined_rows": 3328
+  },
+  "models": {
+    "Random Forest": {
+      "bootstrap": "True",
+      "categorical_features": "None",
+      "ccp_alpha": "0.0",
+      "class_weight": "balanced_subsample",
+      "criterion": "gini",
+      "max_depth": "None",
+      "max_features": "sqrt",
+      "max_leaf_nodes": "None",
+      "max_samples": "None",
+      "min_impurity_decrease": "0.0",
+      "min_samples_leaf": "2",
+      "min_samples_split": "2",
+      "min_weight_fraction_leaf": "0.0",
+      "monotonic_cst": "None",
+      "n_estimators": "300",
+      "n_jobs": "-1",
+      "oob_score": "False",
+      "random_state": "42",
+      "verbose": "0",
+      "warm_start": "False"
+    },
+    "Decision Tree": {
+      "categorical_features": "None",
+      "ccp_alpha": "0.0",
+      "class_weight": "balanced",
+      "criterion": "gini",
+      "max_depth": "8",
+      "max_features": "None",
+      "max_leaf_nodes": "None",
+      "min_impurity_decrease": "0.0",
+      "min_samples_leaf": "5",
+      "min_samples_split": "2",
+      "min_weight_fraction_leaf": "0.0",
+      "monotonic_cst": "None",
+      "random_state": "42",
+      "splitter": "best"
+    },
+    "Logistic Regression": {
+      "alpha": "1.0",
+      "class_weight": "balanced",
+      "fit_intercept": "True",
+      "l1_ratio": "0.0",
+      "max_iter": "1000",
+      "random_state": "None",
+      "solver": "auto",
+      "tol": "0.0001",
+      "verbose": "0",
+      "warm_start": "False"
+    }
+  },
+  "cv_scores_train": {
+    "Random Forest": {
+      "cv_accuracy_mean": 0.7797879592727983,
+      "cv_precision_mean": 0.8005207589155807,
+      "cv_recall_mean": 0.763339538264292,
+      "cv_f1_mean": 0.7794370601330934,
+      "cv_roc_auc_mean": 0.8532498285825196,
+      "cv_accuracy_std": 0.038787030660000464,
+      "cv_precision_std": 0.07235021967487847,
+      "cv_recall_std": 0.05212746632397822,
+      "cv_f1_std": 0.050502880352440306,
+      "cv_roc_auc_std": 0.02947307927967851
+    },
+    "Decision Tree": {
+      "cv_accuracy_mean": 0.7713570961421993,
+      "cv_precision_mean": 0.7948437560960421,
+      "cv_recall_mean": 0.7489582681802913,
+      "cv_f1_mean": 0.7694104670275287,
+      "cv_roc_auc_mean": 0.8310873635090894,
+      "cv_accuracy_std": 0.052509003930272705,
+      "cv_precision_std": 0.07574795653919043,
+      "cv_recall_std": 0.06895164613620114,
+      "cv_f1_std": 0.06278191937907064,
+      "cv_roc_auc_std": 0.035295823706259645
+    },
+    "Logistic Regression": {
+      "cv_accuracy_mean": 0.7881928165349015,
+      "cv_precision_mean": 0.7686626512016866,
+      "cv_recall_mean": 0.8411989008149832,
+      "cv_f1_mean": 0.8027328407117619,
+      "cv_roc_auc_mean": 0.8701581550273071,
+      "cv_accuracy_std": 0.03202139712232763,
+      "cv_precision_std": 0.05107477441784879,
+      "cv_recall_std": 0.029616424116700436,
+      "cv_f1_std": 0.037551957872058526,
+      "cv_roc_auc_std": 0.027523572804636142
+    }
+  },
+  "test_scores": {
+    "Random Forest": {
+      "test_accuracy": 0.7968,
+      "test_precision": 0.8643,
+      "test_recall": 0.7586,
+      "test_f1": 0.808,
+      "test_roc_auc": 0.866
+    },
+    "Decision Tree": {
+      "test_accuracy": 0.7792,
+      "test_precision": 0.8368,
+      "test_recall": 0.7555,
+      "test_f1": 0.7941,
+      "test_roc_auc": 0.8351
+    },
+    "Logistic Regression": {
+      "test_accuracy": 0.8039,
+      "test_precision": 0.819,
+      "test_recall": 0.837,
+      "test_f1": 0.8279,
+      "test_roc_auc": 0.8797
+    }
+  },
+  "random_forest_feature_importance": {
+    "ph_compensated": 0.2105,
+    "tds_ppm_compensated": 0.409,
+    "turbidity_ntu_filtered": 0.3805
+  },
+  "decision_tree_feature_importance": {
+    "ph_compensated": 0.0881,
+    "tds_ppm_compensated": 0.2058,
+    "turbidity_ntu_filtered": 0.7061
+  },
+  "trained_on": "train split only (test split untouched during training/selection)",
+  "environment": {
+    "python": "3.14.7",
+    "pandas": "3.1.2",
+    "numpy": "2.5.5",
+    "scikit_learn": "1.10.0"
+  },
+  "seed": 42
+}

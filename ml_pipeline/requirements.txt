@@ -1,0 +1,10 @@
+# Packages used for the run recorded in models/model_metadata.json
+# (Windows, Python 3.14.7). If a pin has no build for your Python version,
+# for example on a Raspberry Pi, loosen it to the same major version.
+pandas==3.1.2
+numpy==2.5.5
+scikit-learn==1.10.0
+matplotlib==3.11.2
+seaborn==0.13.2
+joblib==1.6.0
+scipy==1.18.1

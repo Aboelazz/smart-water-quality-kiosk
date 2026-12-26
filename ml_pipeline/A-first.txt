@@ -1,0 +1,8 @@
+1) فك الضغط وادخلي جوه فولدر ml_pipeline.
+2) ابدأي بـ README_GUIDE.md عشان تعرفي وتفهمي كل حاجة فيه
+ وصور النتائج موجودة جوه results/plots/.
+3) لو عايزين تشغغلو الكود عندكم شغلو الأمرين دول أول مرة:
+   pip install -r requirements.txt
+   python notebooks_or_scripts/03_predict_sample.py --ph 7.4 --tds 320 --turbidity 0.6 --temp 25
+
+   (ملف requirements.txt مضبوط على Python 3.14  لو عندك Python 3.11 أو 3.12 عدّل أرقام الإصدارات لأقرب إصدار متاح زي ما هو مكتوب في أول الملف).
