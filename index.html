@@ -244,18 +244,28 @@
 
     .tribble-signature {
       font-family: 'Caveat', cursive;
-      font-size: 26px;
+      font-size: 27px;
       font-weight: 700;
       line-height: 1;
       letter-spacing: 0.01em;
-      color: #102A43;
-      background: linear-gradient(120deg, rgba(50, 198, 198, 0.18), rgba(22, 119, 200, 0.10));
-      border: 1px solid rgba(22, 119, 200, 0.22);
+      color: #A63D63;
+      background: linear-gradient(120deg, rgba(244, 165, 193, 0.35), rgba(251, 201, 220, 0.22));
+      border: 1.5px solid rgba(233, 131, 168, 0.55);
       border-radius: 999px;
-      padding: 5px 16px 7px;
+      padding: 6px 18px 8px;
       transform: rotate(-1.5deg);
-      box-shadow: 0 1px 3px rgba(16, 42, 67, 0.10);
+      box-shadow: 0 2px 8px rgba(233, 131, 168, 0.22);
     }
+    .tribble-signature::before,
+    .tribble-signature::after {
+      content: '\2665';
+      font-family: 'Segoe UI Symbol', 'Noto Color Emoji', sans-serif;
+      font-size: 12px;
+      vertical-align: 6px;
+      opacity: 0.85;
+    }
+    .tribble-signature::before { margin-right: 8px; }
+    .tribble-signature::after { margin-left: 8px; }
 
     .meta-divider {
       width: 1px;
