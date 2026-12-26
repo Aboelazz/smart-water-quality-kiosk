@@ -1528,7 +1528,7 @@
         <div class="pi-connect-row">
           <span class="pi-pill" id="piConnectionPill" data-live="false">
             <span class="pi-pill-dot" aria-hidden="true"></span>
-            <span id="piConnectionText">Searching for Pi 4...</span>
+            <span id="piConnectionText">Searching for Pi 5...</span>
           </span>
           <input class="pi-url-input" id="piUrlInput" type="url" placeholder="https://your-pi-tunnel.example.com" aria-label="Raspberry Pi 5 API URL" />
           <button class="kiosk-btn kiosk-btn-subtle" id="piConnectBtn" type="button">Connect</button>
@@ -2017,11 +2017,11 @@
         kioskRuntime.source = 'pi-live';
         if (piEls.pill) piEls.pill.dataset.live = 'true';
         if (piEls.pillText) {
-          piEls.pillText.textContent = data.hardware_mode === 'live' ? 'Live Pi 4 Connected' : 'Pi 4 API Connected (Sim)';
+          piEls.pillText.textContent = data.hardware_mode === 'live' ? 'Live Pi 5 Connected' : 'Pi 5 API Connected (Sim)';
         }
         if (piEls.liveMode) piEls.liveMode.textContent = 'Live sampling';
         if (piEls.liveStamp) {
-          piEls.liveStamp.textContent = `Live Pi 4 · ${new Date(data.timestamp || Date.now()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`;
+          piEls.liveStamp.textContent = `Live Pi 5 · ${new Date(data.timestamp || Date.now()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`;
         }
 
         const copy = recommendationCopy(data.filter_label);
@@ -2059,7 +2059,7 @@
         kioskRuntime.live = false;
         kioskRuntime.source = 'preview';
         if (piEls.pill) piEls.pill.dataset.live = 'false';
-        if (piEls.pillText) piEls.pillText.textContent = msg || 'Reconnecting to Pi 4...';
+        if (piEls.pillText) piEls.pillText.textContent = msg || 'Reconnecting to Pi 5...';
         if (piEls.liveMode) piEls.liveMode.textContent = 'Preview · Sample data';
         if (piEls.liveStamp) piEls.liveStamp.textContent = 'Demo preview';
         scheduleReconnect();
@@ -2091,7 +2091,7 @@
           ws.onclose = () => {
             if (kioskRuntime.ws === ws) {
               kioskRuntime.ws = null;
-              setPiOffline('Reconnecting to Pi 4...');
+              setPiOffline('Reconnecting to Pi 5...');
             }
           };
         } catch (_) {
@@ -2117,11 +2117,11 @@
             if (result.piApiUrl && piEls.urlInput && !piEls.urlInput.value) {
               piEls.urlInput.value = result.piApiUrl;
             }
-            setPiOffline('Waiting for Pi 4 (Auto-Connect)');
+            setPiOffline('Waiting for Pi 5 (Auto-Connect)');
             if (userInitiated) showToast('Raspberry Pi 5 not reachable yet — auto-reconnecting...', 'error');
           }
         } catch (_) {
-          setPiOffline('Waiting for Pi 4 (Auto-Connect)');
+          setPiOffline('Waiting for Pi 5 (Auto-Connect)');
         }
       }
 
