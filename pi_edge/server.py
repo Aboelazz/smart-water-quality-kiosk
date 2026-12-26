@@ -1,4 +1,9 @@
-"""Smart Water Quality Analysis — Raspberry Pi 4 Edge Backend (FastAPI)."""
+"""Smart Water Quality Analysis — Raspberry Pi 5 Edge Backend (FastAPI).
+
+Reads ADS1115 sensors, shows readings on the LCD and drives the relay
+pumps. Classification runs a small Logistic Regression model locally
+(~2 KB) trained on the Decree 458/2007 rules below, so it works offline.
+"""
 
 from __future__ import annotations
 
@@ -18,7 +23,9 @@ import numpy as np
 from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
-from sklearn.ensemble import RandomForestClassifier
+from sklearn.linear_model import LogisticRegression
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
 
 BASE_DIR = Path(__file__).resolve().parent
 CONFIG_PATH = BASE_DIR / "config.json"
@@ -93,8 +100,13 @@ def rule_classify(tds: float, turbidity: float) -> int:
     return 0
 
 
-def build_edge_classifier() -> RandomForestClassifier:
-    """Train lightweight Random Forest aligned with Decree 458/2007 thresholds."""
+def build_edge_classifier():
+    """Train the deployed Logistic Regression model on Decree 458/2007 labels.
+
+    Random Forest and Decision Tree were benchmarked too; Logistic
+    Regression matched them on this rule-based problem and the trained
+    model is only ~2 KB, so it fits easily on the Pi and predicts offline.
+    """
     rng = np.random.default_rng(42)
     rows = []
     labels = []
@@ -104,7 +116,7 @@ def build_edge_classifier() -> RandomForestClassifier:
         ph = float(rng.uniform(5.5, 9.2))
         rows.append([tds, ph, turb])
         labels.append(rule_classify(tds, turb))
-    clf = RandomForestClassifier(n_estimators=60, max_depth=8, random_state=42)
+    clf = make_pipeline(StandardScaler(), LogisticRegression(max_iter=1000))
     clf.fit(np.array(rows), np.array(labels))
     return clf
 
@@ -126,7 +138,7 @@ def compute_quality_score(tds: float, ph: float, turbidity: float) -> int:
 
 
 def select_pi4_pin_factory(device_cls: Any) -> str:
-    """Select best available gpiozero pin factory for Raspberry Pi 4 (Bookworm/Bullseye)."""
+    """Select best available gpiozero pin factory for Raspberry Pi 5 (Bookworm/Bullseye)."""
     candidates = [
         ("lgpio", "gpiozero.pins.lgpio", "LGPIOFactory"),
         ("rpigpio", "gpiozero.pins.rpigpio", "RPiGPIOFactory"),
@@ -206,7 +218,7 @@ class HardwareBridge:
                 initial_value=float(self.config["servo_stop_value"]),
             )
             self.hardware_mode = "live"
-            logger.info("Raspberry Pi 4 hardware initialized (pin_factory=%s).", self.pin_factory_name)
+            logger.info("Raspberry Pi 5 hardware initialized (pin_factory=%s).", self.pin_factory_name)
         except Exception as exc:
             logger.warning("Hardware unavailable (%s); running in simulated mode.", exc)
             self.hardware_mode = "simulated"

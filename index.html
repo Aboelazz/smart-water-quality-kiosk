@@ -1368,7 +1368,7 @@
                   <path d="M8 1.55l.88 2.7c.17.54.59.96 1.13 1.13l2.7.88-2.7.88c-.54.17-.96.59-1.13 1.13L8 10.97l-.88-2.7a1.74 1.74 0 0 0-1.13-1.13l-2.7-.88 2.7-.88c.54-.17.96-.59 1.13-1.13L8 1.55Z" fill="currentColor"/>
                   <path d="M12.85 10.6l.38 1.17c.08.24.26.42.5.5l1.17.38-1.17.38c-.24.08-.42.26-.5.5l-.38 1.17-.38-1.17a.79.79 0 0 0-.5-.5l-1.17-.38 1.17-.38c.24-.08.42-.26.5-.5l.38-1.17Z" fill="currentColor" opacity=".62"/>
                 </svg>
-                <span id="confidenceText">AI Confidence: 98%</span>
+                <span id="confidenceText">Model confidence: 98%</span>
               </span>
               <span class="quiet-chip">Household drinking water</span>
             </div>
@@ -1517,12 +1517,12 @@
       </article>
     </section>
 
-    <section class="card kiosk-control-card" aria-label="Raspberry Pi 4 Kiosk Controls">
+    <section class="card kiosk-control-card" aria-label="Raspberry Pi 5 connection">
       <div class="kiosk-header">
         <div class="kiosk-title-group">
           <div>
-            <h2 class="kiosk-title">Raspberry Pi 4 Connection</h2>
-            <p class="kiosk-subtitle">Raspberry Pi 4 · ADS1115 (A0 TDS, A1 pH, A2 Turbidity) · 16x2 I2C LCD</p>
+            <h2 class="kiosk-title">Raspberry Pi 5 · Edge AI</h2>
+            <p class="kiosk-subtitle">Pi 5 · ADS1115 16-bit (A0 TDS · A1 pH · A2 Turbidity) · 4-channel relay · 16×2 I2C LCD</p>
           </div>
         </div>
         <div class="pi-connect-row">
@@ -1530,7 +1530,7 @@
             <span class="pi-pill-dot" aria-hidden="true"></span>
             <span id="piConnectionText">Searching for Pi 4...</span>
           </span>
-          <input class="pi-url-input" id="piUrlInput" type="url" placeholder="https://your-pi-tunnel.example.com" aria-label="Raspberry Pi 4 API URL" />
+          <input class="pi-url-input" id="piUrlInput" type="url" placeholder="https://your-pi-tunnel.example.com" aria-label="Raspberry Pi 5 API URL" />
           <button class="kiosk-btn kiosk-btn-subtle" id="piConnectBtn" type="button">Connect</button>
         </div>
       </div>
@@ -1553,11 +1553,12 @@
 
     <footer class="page-footer">
       <p>Demo preview — sample readings for illustration only.</p>
-      <p>Thresholds follow common drinking-water guidance.</p>
+      <p>Filter classes follow Egyptian Decree 458/2007: no stage · 3-stage · 5-stage · 7-stage RO. pH outside 6.5–8.5 triggers a warning.</p>
+      <p>Sensors measure physical/chemical parameters only — they do not detect bacteria or heavy metals.</p>
     </footer>
     <p class="install-hint">Install on iPhone: tap <strong>Share</strong> → <strong>Add to Home Screen</strong>.</p>
 
-    <p class="sr-only" id="srSummary" aria-live="polite">Optimal sample. TDS 184 ppm, pH 7.2, turbidity 0.4 NTU. Water quality excellent. AI confidence 98 percent.</p>
+    <p class="sr-only" id="srSummary" aria-live="polite">Optimal sample. TDS 184 ppm, pH 7.2, turbidity 0.4 NTU. Water quality excellent. Model confidence 98 percent.</p>
   </main>
 
   <div class="action-toast" id="actionToast" role="status" aria-live="polite" hidden></div>
@@ -1870,7 +1871,7 @@
 
         el.headline.textContent = state.headline;
         el.subtitle.textContent = state.subtitle;
-        el.confidence.textContent = `AI Confidence: ${state.confidence}%`;
+        el.confidence.textContent = `Model confidence: ${state.confidence}%`;
 
         animateNumber(el.score, state.score, 0);
         el.scoreRing.style.stroke = meta.color;
@@ -1892,7 +1893,7 @@
           sevenStage: '7-stage reverse osmosis'
         }[key];
 
-        el.srSummary.textContent = `${stateName} sample. TDS ${formatNumber(state.tds.value)} ppm, pH ${state.ph.value.toFixed(1)}, turbidity ${state.turbidity.value.toFixed(1)} NTU. Water quality ${meta.label.toLowerCase()}. AI confidence ${state.confidence} percent.`;
+        el.srSummary.textContent = `${stateName} sample. TDS ${formatNumber(state.tds.value)} ppm, pH ${state.ph.value.toFixed(1)}, turbidity ${state.turbidity.value.toFixed(1)} NTU. Water quality ${meta.label.toLowerCase()}. Model confidence ${state.confidence} percent.`;
 
         playHeroTransition();
       }
@@ -2027,7 +2028,7 @@
         const meta = qualityMeta(data.score ?? 90);
         el.headline.textContent = copy.headline;
         el.subtitle.textContent = copy.subtitle;
-        el.confidence.textContent = `AI Confidence: ${data.confidence ?? 95}%`;
+        el.confidence.textContent = `Model confidence: ${data.confidence ?? 95}%`;
         animateNumber(el.score, data.score ?? 90, 0);
         el.scoreRing.style.stroke = meta.color;
         el.scoreRing.style.strokeDashoffset = String(ringCircumference * (1 - (data.score ?? 90) / 100));
@@ -2111,13 +2112,13 @@
             try { localStorage.setItem('piApiUrl', result.piApiUrl); } catch (_) {}
             applyPiTelemetry(result.data);
             openTelemetrySocket(result.piApiUrl);
-            if (userInitiated) showToast(`Connected to Raspberry Pi 4 (${result.piApiUrl})`);
+            if (userInitiated) showToast(`Connected to Raspberry Pi 5 (${result.piApiUrl})`);
           } else {
             if (result.piApiUrl && piEls.urlInput && !piEls.urlInput.value) {
               piEls.urlInput.value = result.piApiUrl;
             }
             setPiOffline('Waiting for Pi 4 (Auto-Connect)');
-            if (userInitiated) showToast('Raspberry Pi 4 not reachable yet — auto-reconnecting...', 'error');
+            if (userInitiated) showToast('Raspberry Pi 5 not reachable yet — auto-reconnecting...', 'error');
           }
         } catch (_) {
           setPiOffline('Waiting for Pi 4 (Auto-Connect)');

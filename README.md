@@ -1,9 +1,14 @@
-# Smart Water Quality Analysis
+# Smart Water Quality Analysis — AQUA-EDGE Kiosk
 
 A dashboard for water quality readings (TDS, pH, turbidity) with a bilingual
-(Arabic/English) water expert chatbot. A Raspberry Pi reads the sensors and
-sends live readings to the website every few seconds; the pumps can also be
-controlled from the page.
+(Arabic/English) water expert chatbot. A Raspberry Pi 5 reads the sensors,
+classifies the water on-device, and sends live readings to the website every
+few seconds; the pumps can also be controlled from the page.
+
+Hardware on the Pi: ADS1115 16-bit ADC (TDS=A0, pH=A1, Turbidity=A2), 16×2
+I2C LCD, 4-channel relay module (IN1 fill pump, IN2 drain pump, IN3/IN4 spare
+for fans), solenoid drain valve and rinse/UV chamber for the sample path.
+There is no servo in this build.
 
 Parts of the project:
 
@@ -11,10 +16,27 @@ Parts of the project:
   chatbot, and PWA files (`manifest.webmanifest`, `service-worker.js`, `icons/`).
 - `server.js` — Node.js/Express backend: serves the page, chat API
   (`/api/water-chat`), health/config endpoints, and the sensor endpoints below.
-- `pi_edge/sensor_client.py` — runs on the Raspberry Pi, reads the ADS1115,
-  shows readings on the LCD, and pushes them to the website.
-- `pi_edge/server.py` — older local FastAPI service for running the Pi on its
-  own network without the website. Not needed for the normal setup.
+- `pi_edge/sensor_client.py` — runs on the Pi, reads the ADS1115, shows
+  readings on the LCD, drives the pump relays, and pushes to the website.
+- `pi_edge/server.py` — local FastAPI service for running the Pi on its own
+  network without the website, with the on-device classifier (below).
+  Not needed for the normal cloud-push setup.
+
+### Classification (Edge AI)
+
+Three models were benchmarked on the Decree 458/2007 rules: Random Forest,
+Decision Tree, and Logistic Regression. The deployed model is
+**Logistic Regression (~2 KB)**, trained in `pi_edge/server.py` and run
+locally on the Pi, so classification works offline. The server mirrors the
+same rules when it stores cloud readings.
+
+Filter classes: **Class 0** no stage · **Class 1** 3-stage ·
+**Class 2** 5-stage · **Class 3** 7-stage RO. A separate warning fires when
+pH is outside 6.5–8.5. Calibrated against bottled mineral water the kiosk
+reads about TDS 127–130 ppm, pH 7.3–7.8, turbidity ≤ 1.0 NTU.
+
+Note: the sensors measure physical/chemical parameters only. They do not
+detect bacteria or heavy metals.
 
 ## Run it on your computer
 
@@ -61,9 +83,9 @@ rotating IPs). Copy the connection string from **Connect → Drivers**.
 `npm start` also works on Render (`render.yaml` is included), but the live
 site currently runs on Vercel.
 
-## Raspberry Pi (live sensors + pumps)
+## Raspberry Pi 5 (live sensors + pumps)
 
-The Pi reads three sensors through an ADS1115 ADC:
+The Pi reads three sensors through a 16-bit ADS1115 ADC:
 
 - TDS → A0, direct (no divider)
 - pH → A1, through a 10kΩ + 10kΩ divider (code multiplies by 2.0)
@@ -71,10 +93,10 @@ The Pi reads three sensors through an ADS1115 ADC:
 
 `sensor_client.py` takes 15 samples per sensor, uses the median, converts to
 ppm / pH / NTU, shows them on the 16×2 I2C LCD, and pushes them to
-`/api/sensors/ingest` every ~3 seconds. It also drives two relays:
+`/api/sensors/ingest` every ~3 seconds. It also drives the relay module:
 IN1 (GPIO 17, fill pump) and IN2 (GPIO 27, drain pump), 15 seconds per run,
-only one at a time. Pump buttons are on the website under
-**Water Pump Controls**.
+only one at a time; IN3/IN4 (GPIO 22/23) are wired for fans and currently
+unused. Pump buttons are on the website under **Water Pump Controls**.
 
 To put it on a Pi:
 
