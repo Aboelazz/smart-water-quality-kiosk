@@ -781,9 +781,11 @@ function toTelemetryData(doc){
     tds: doc.tds,
     ph: doc.ph,
     turbidity: doc.turbidity,
+    temperature_c: doc.temperature_c ?? null,
     score: doc.score,
     confidence: doc.confidence,
     filter_label: doc.filter_label,
+    ml: doc.ml || null,
     timestamp: doc.receivedAt,
     hardware_mode: 'live',
     source: 'cloud-push',
@@ -876,11 +878,22 @@ app.post('/api/sensors/ingest', async (req, res) => {
   const turbidity = calibrated.turbidity;
   const classified = classifyWater(tds, ph, turbidity);
   const deviceId = typeof body.deviceId === 'string' ? body.deviceId.slice(0, 64) : 'unknown';
+  const temperature_c = Number.isFinite(Number(body.temperature_c)) ? Number(body.temperature_c) : null;
+  const ml = (body.ml && typeof body.ml === 'object') ? {
+    band: typeof body.ml.band === 'string' ? body.ml.band.slice(0, 32) : null,
+    ml_potability: Number.isFinite(Number(body.ml.ml_potability)) ? Number(body.ml.ml_potability) : null,
+    ml_prob_potable: Number.isFinite(Number(body.ml.ml_prob_potable)) ? Number(body.ml.ml_prob_potable) : null,
+    ml_confidence: Number.isFinite(Number(body.ml.ml_confidence)) ? Number(body.ml.ml_confidence) : null,
+    ml_source: typeof body.ml.ml_source === 'string' ? body.ml.ml_source.slice(0, 64) : null,
+    safe: body.ml.safe === true
+  } : null;
   const doc = {
     tds, ph, turbidity,
+    temperature_c,
     score: classified.score,
     confidence: classified.confidence,
     filter_label: classified.filter_label,
+    ml,
     receivedAt: new Date().toISOString(),
     deviceId
   };

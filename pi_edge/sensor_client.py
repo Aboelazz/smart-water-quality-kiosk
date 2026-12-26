@@ -31,6 +31,11 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+try:
+    from ml_predict import predict_potability
+except Exception:  # noqa: BLE001 - fall back to rules only if module missing
+    predict_potability = None  # type: ignore[assignment]
+
 BASE_DIR = Path(__file__).resolve().parent
 CONFIG_PATH = BASE_DIR / "config.json"
 CALIBRATION_PATH = BASE_DIR / "calibration.json"
@@ -445,6 +450,14 @@ def main() -> None:
                     if not update_lcd(lcd, tds, ph, turbidity, lcd_score, lcd_word):
                         lcd = None
 
+            ml = None
+            if predict_potability is not None:
+                try:
+                    ml = predict_potability(ph, tds, turbidity, temp_c)
+                except Exception as exc:  # noqa: BLE001
+                    logger.warning("ML inference failed (%s); sending without ML fields", exc)
+                    ml = None
+
             payload = {
                 "tds": tds,
                 "ph": ph,
@@ -453,6 +466,8 @@ def main() -> None:
                 "deviceId": platform.node() or "unknown",
                 "client_ts": datetime.now(timezone.utc).isoformat(),
             }
+            if ml is not None:
+                payload["ml"] = ml
 
             if not simulate and relays is None:
                 try:
