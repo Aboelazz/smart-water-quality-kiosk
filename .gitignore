@@ -22,6 +22,8 @@ __pycache__/
 *.py[cod]
 *$py.class
 *.joblib
+!pi_edge/models/logistic_regression.joblib
+!ml_pipeline/models/logistic_regression.joblib
 *.pkl
 
 # Local review scratch (temporary video frames)
