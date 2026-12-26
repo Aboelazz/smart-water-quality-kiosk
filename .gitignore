@@ -27,6 +27,12 @@ __pycache__/
 # Local review scratch (temporary video frames)
 .video-review/
 
+# ML training data/results (large, regenerable with scripts 00-02)
+ml_pipeline/data/
+ml_pipeline/results/
+ml_pipeline/models/random_forest.joblib
+ml_pipeline/models/decision_tree.joblib
+
 # OS & Editors
 .DS_Store
 Thumbs.db
