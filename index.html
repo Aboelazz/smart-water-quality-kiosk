@@ -931,6 +931,14 @@
     .pi-pill { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 500; background: #F2F4F7; color: var(--muted); }
     .pi-pill[data-live="true"] { background: rgba(22,163,106,0.12); color: #1D7A36; }
     .pi-pill-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+    .edge-ai-panel { margin-top: 16px; display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 10px; }
+    .edge-ai-item { background: #F7FAFC; border: 1px solid rgba(16,42,67,0.06); border-radius: 12px; padding: 10px 12px; min-width: 0; }
+    .edge-ai-label { display: block; font-size: 10.5px; font-weight: 500; letter-spacing: 0.02em; text-transform: uppercase; color: var(--muted); margin-bottom: 3px; }
+    .edge-ai-value { display: block; font-size: 13px; font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
+    .edge-ai-value[data-tone="good"] { color: #1D7A36; }
+    .edge-ai-value[data-tone="warn"] { color: #B45309; }
+    .edge-ai-value[data-tone="bad"] { color: #B42318; }
+    .edge-ai-note { margin: 10px 0 0; font-size: 11.5px; color: var(--muted); }
 
     .kiosk-btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 36px; padding: 0 15px; border-radius: 11px; border: 1px solid rgba(0,0,0,0.08); background: #FFFFFF; color: var(--ink); font: inherit; font-size: 12.5px; font-weight: 500; cursor: pointer; transition: background 0.16s ease, transform 0.12s ease, opacity 0.16s ease; }
     .kiosk-btn:hover:not(:disabled) { background: #F0F2F6; }
@@ -1391,7 +1399,7 @@
                   <path d="M8 1.55l.88 2.7c.17.54.59.96 1.13 1.13l2.7.88-2.7.88c-.54.17-.96.59-1.13 1.13L8 10.97l-.88-2.7a1.74 1.74 0 0 0-1.13-1.13l-2.7-.88 2.7-.88c.54-.17.96-.59 1.13-1.13L8 1.55Z" fill="currentColor"/>
                   <path d="M12.85 10.6l.38 1.17c.08.24.26.42.5.5l1.17.38-1.17.38c-.24.08-.42.26-.5.5l-.38 1.17-.38-1.17a.79.79 0 0 0-.5-.5l-1.17-.38 1.17-.38c.24-.08.42-.26.5-.5l.38-1.17Z" fill="currentColor" opacity=".62"/>
                 </svg>
-                <span id="confidenceText">Model confidence: 98%</span>
+                <span id="confidenceText">Edge AI: loading preview…</span>
               </span>
               <span class="quiet-chip">Household drinking water</span>
             </div>
@@ -1558,6 +1566,34 @@
         </div>
       </div>
 
+      <div class="edge-ai-panel" id="edgeAiPanel" data-state="preview" aria-live="polite">
+        <div class="edge-ai-item">
+          <span class="edge-ai-label">Edge AI verdict</span>
+          <span class="edge-ai-value" id="mlPrediction">—</span>
+        </div>
+        <div class="edge-ai-item">
+          <span class="edge-ai-label">ML confidence</span>
+          <span class="edge-ai-value" id="mlConfidenceValue">—</span>
+        </div>
+        <div class="edge-ai-item">
+          <span class="edge-ai-label">P(potable)</span>
+          <span class="edge-ai-value" id="mlProbabilityValue">—</span>
+        </div>
+        <div class="edge-ai-item">
+          <span class="edge-ai-label">Decree 458/2007 band</span>
+          <span class="edge-ai-value" id="mlBandValue">—</span>
+        </div>
+        <div class="edge-ai-item">
+          <span class="edge-ai-label">Model source</span>
+          <span class="edge-ai-value" id="mlSourceValue">—</span>
+        </div>
+        <div class="edge-ai-item">
+          <span class="edge-ai-label">Sample temp</span>
+          <span class="edge-ai-value" id="mlTempValue">—</span>
+        </div>
+      </div>
+      <p class="edge-ai-note" id="edgeAiNote">Preview values run the exported Edge AI model on the sample readings. Connect the Pi 5 for live on-device inference.</p>
+
     </section>
 
     <section class="card pump-control-card" aria-label="Water pump controls">
@@ -1581,7 +1617,7 @@
     </footer>
     <p class="install-hint">Install on iPhone: tap <strong>Share</strong> → <strong>Add to Home Screen</strong>.</p>
 
-    <p class="sr-only" id="srSummary" aria-live="polite">Optimal sample. TDS 184 ppm, pH 7.2, turbidity 0.4 NTU. Water quality excellent. Model confidence 98 percent.</p>
+    <p class="sr-only" id="srSummary" aria-live="polite">Optimal sample. TDS 184 ppm, pH 7.2, turbidity 0.4 NTU. Water quality excellent. Edge AI preview pending.</p>
   </main>
 
   <div class="action-toast" id="actionToast" role="status" aria-live="polite" hidden></div>
@@ -1645,7 +1681,6 @@
         optimal: {
           headline: 'Your water quality is optimal',
           subtitle: 'All three indicators are within healthy drinking-water ranges. Keep your current filter on schedule and retest in 30 days.',
-          confidence: 98,
           score: 96,
           tds: { value: 184, trend: [191, 188, 185, 187, 181, 179, 183, 186, 182, 180, 183, 184] },
           ph: { value: 7.2, trend: [7.1, 7.2, 7.15, 7.18, 7.12, 7.2, 7.22, 7.18, 7.16, 7.21, 7.19, 7.2] },
@@ -1654,7 +1689,6 @@
         threeStage: {
           headline: '3-Stage Filter Recommended',
           subtitle: 'To reduce fine sediment and improve taste. pH and dissolved solids are in range, while turbidity is slightly elevated.',
-          confidence: 92,
           score: 83,
           tds: { value: 486, trend: [502, 498, 487, 493, 480, 475, 482, 489, 478, 486, 490, 486] },
           ph: { value: 6.8, trend: [6.7, 6.8, 6.75, 6.72, 6.79, 6.82, 6.78, 6.76, 6.8, 6.77, 6.79, 6.8] },
@@ -1663,7 +1697,6 @@
         fiveStage: {
           headline: '5-Stage Filter Recommended',
           subtitle: 'To remove moderate turbidity and improve water clarity. Added carbon stages help polish taste and reduce odor.',
-          confidence: 94,
           score: 65,
           tds: { value: 548, trend: [598, 580, 565, 572, 558, 551, 562, 544, 557, 550, 545, 548] },
           ph: { value: 8.7, trend: [8.3, 8.35, 8.4, 8.5, 8.55, 8.6, 8.65, 8.58, 8.68, 8.72, 8.66, 8.7] },
@@ -1672,13 +1705,48 @@
         sevenStage: {
           headline: '7-Stage RO System Recommended',
           subtitle: 'To lower high dissolved solids and sediment, and restore clear drinking water. Reverse osmosis suits this water profile.',
-          confidence: 97,
           score: 38,
           tds: { value: 1180, trend: [1040, 1068, 1092, 1085, 1114, 1132, 1108, 1156, 1168, 1152, 1174, 1180] },
           ph: { value: 6.1, trend: [6.35, 6.32, 6.28, 6.3, 6.24, 6.22, 6.26, 6.18, 6.2, 6.16, 6.12, 6.1] },
           turbidity: { value: 8.4, trend: [6.2, 6.6, 6.9, 7.2, 7.5, 7.4, 7.7, 7.9, 8.0, 8.2, 8.1, 8.4] }
         }
       };
+
+      // Exported from pi_edge/models/logistic_weights.npz (keep in sync with
+      // pi_edge/ml_predict.py). Used ONLY to show the real model output for the
+      // demo preview presets; live verdicts always come from the Pi payload.
+      const ML_MODEL = {
+        mean: [7.22731089, 816.4851241, 2.29998564],
+        scale: [0.4245727, 551.36367, 2.14623263],
+        coef: [0.26371065, -1.20476736, -0.93526154],
+        intercept: -0.23270968
+      };
+
+      function previewDecreeBand(ph, tds, turb){
+        const severe = ph < 6.0 || ph > 9.0 || tds > 1500 || turb > 5;
+        const nModerate = ((ph >= 6.0 && ph < 6.5) || (ph > 8.5 && ph <= 9.0) ? 1 : 0)
+          + (tds > 1000 && tds <= 1500 ? 1 : 0)
+          + (turb > 1 && turb <= 5 ? 1 : 0);
+        if(severe || nModerate >= 2) return 'unsafe';
+        return nModerate === 1 ? 'borderline' : 'potable';
+      }
+
+      function previewEdgeAi(ph, tds, turbidity){
+        const x = [ph, tds, turbidity];
+        let z = ML_MODEL.intercept;
+        for(let i = 0; i < 3; i++) z += ((x[i] - ML_MODEL.mean[i]) / ML_MODEL.scale[i]) * ML_MODEL.coef[i];
+        const prob = 1 / (1 + Math.exp(-z));
+        const band = previewDecreeBand(ph, tds, turbidity);
+        const prediction = prob >= 0.5 ? 1 : 0;
+        return {
+          band,
+          ml_potability: prediction,
+          ml_prob_potable: Math.round(prob * 1000) / 1000,
+          ml_confidence: Math.round(Math.abs(prob - 0.5) * 2 * 100),
+          ml_source: 'preview_logistic_weights',
+          safe: prediction === 1 && band === 'potable'
+        };
+      }
 
       const el = {
         switch: document.getElementById('stateSwitch'),
@@ -1692,7 +1760,15 @@
         quality: document.getElementById('qualityLabel'),
         warning: document.getElementById('phWarning'),
         warningPh: document.getElementById('warningPhValue'),
-        srSummary: document.getElementById('srSummary')
+        srSummary: document.getElementById('srSummary'),
+        edgeAiPanel: document.getElementById('edgeAiPanel'),
+        edgeAiNote: document.getElementById('edgeAiNote'),
+        mlPrediction: document.getElementById('mlPrediction'),
+        mlConfidenceValue: document.getElementById('mlConfidenceValue'),
+        mlProbabilityValue: document.getElementById('mlProbabilityValue'),
+        mlBandValue: document.getElementById('mlBandValue'),
+        mlSourceValue: document.getElementById('mlSourceValue'),
+        mlTempValue: document.getElementById('mlTempValue')
       };
 
       const numberAnimations = new WeakMap();
@@ -1886,15 +1962,97 @@
         el.warningPh.textContent = Number(phValue).toFixed(1);
       }
 
+      function mlSourceLabel(source) {
+        switch (source) {
+          case 'logistic_regression.joblib': return 'Logistic Regression (joblib)';
+          case 'logistic_weights.npz': return 'Logistic Regression (NumPy)';
+          case 'decree_rules': return 'Decree 458 rules (fallback)';
+          case 'preview_logistic_weights': return 'Logistic Regression (preview)';
+          default: return source || '—';
+        }
+      }
+
+      function bandLabel(band) {
+        if (!band) return '—';
+        return band.charAt(0).toUpperCase() + band.slice(1);
+      }
+
+      function hasMlVerdict(ml) {
+        return Boolean(ml && typeof ml === 'object' && Number.isFinite(Number(ml.ml_potability)) && ml.ml_potability !== null);
+      }
+
+      function mlSummaryText(ml, live) {
+        if (hasMlVerdict(ml)) {
+          const verdict = Number(ml.ml_potability) === 1 ? 'Potable' : 'Not potable';
+          const conf = Number.isFinite(Number(ml.ml_confidence)) && ml.ml_confidence !== null
+            ? `${Math.round(Number(ml.ml_confidence))}%`
+            : '—';
+          return `Edge AI: ${verdict} · ${conf} confidence`;
+        }
+        return live ? 'Edge AI: awaiting ML payload (update Pi client)' : 'Edge AI: preview unavailable';
+      }
+
+      function renderEdgeAi(ml, opts = {}) {
+        const live = Boolean(opts.live);
+        const hasMl = hasMlVerdict(ml);
+        if (el.edgeAiPanel) el.edgeAiPanel.dataset.state = !live ? 'preview' : (hasMl ? 'live' : 'live-no-ml');
+        if (el.mlPrediction) {
+          if (hasMl) {
+            const potable = Number(ml.ml_potability) === 1;
+            el.mlPrediction.textContent = potable ? 'Potable' : 'Not potable';
+            el.mlPrediction.dataset.tone = potable ? 'good' : 'bad';
+          } else {
+            el.mlPrediction.textContent = live ? 'Awaiting ML payload' : '—';
+            el.mlPrediction.dataset.tone = live ? 'warn' : '';
+          }
+        }
+        const conf = hasMl && ml.ml_confidence !== null ? Number(ml.ml_confidence) : NaN;
+        if (el.mlConfidenceValue) {
+          el.mlConfidenceValue.textContent = Number.isFinite(conf) ? `${Math.round(conf)}%` : '—';
+          el.mlConfidenceValue.dataset.tone = Number.isFinite(conf) ? (conf >= 60 ? 'good' : conf >= 25 ? 'warn' : '') : '';
+        }
+        const prob = hasMl && ml.ml_prob_potable !== null ? Number(ml.ml_prob_potable) : NaN;
+        if (el.mlProbabilityValue) el.mlProbabilityValue.textContent = Number.isFinite(prob) ? prob.toFixed(3) : '—';
+        if (el.mlBandValue) {
+          const band = hasMl ? ml.band : null;
+          el.mlBandValue.textContent = bandLabel(band);
+          el.mlBandValue.dataset.tone = band === 'potable' ? 'good' : band === 'borderline' ? 'warn' : band === 'unsafe' ? 'bad' : '';
+        }
+        if (el.mlSourceValue) el.mlSourceValue.textContent = hasMl ? mlSourceLabel(ml.ml_source) : '—';
+        const temp = opts.temperature !== null && opts.temperature !== undefined ? Number(opts.temperature) : NaN;
+        if (el.mlTempValue) el.mlTempValue.textContent = Number.isFinite(temp) ? `${temp.toFixed(1)} °C` : '—';
+        if (el.edgeAiNote) {
+          if (!live) {
+            el.edgeAiNote.textContent = 'Preview values run the exported Edge AI model on the sample readings. Connect the Pi 5 for live on-device inference.';
+          } else if (!hasMl) {
+            el.edgeAiNote.textContent = 'Live readings are arriving without ML fields — the Pi is running an older sensor_client.py. Deploy pi_edge/deploy_ml.sh on the Pi to enable Edge AI.';
+          } else {
+            const safeText = ml.safe === true ? 'Combined verdict: safe.' : 'Combined verdict: treat with caution until treated/tested.';
+            el.edgeAiNote.textContent = `Inference runs offline on the Pi 5 and is pushed with each reading (${bandLabel(ml.band)} per Decree 458/2007). ${safeText}`;
+          }
+        }
+      }
+
+      function markEdgeAiStale() {
+        kioskRuntime.live = false;
+        kioskRuntime.source = 'stale';
+        if (el.edgeAiPanel) el.edgeAiPanel.dataset.state = 'stale';
+        if (el.edgeAiNote) el.edgeAiNote.textContent = 'Pi 5 offline — showing the last received reading until it reconnects.';
+      }
+
       function renderState(key) {
         const state = samples[key];
         if (!state) return;
 
         const meta = qualityMeta(state.score);
+        const previewMl = previewEdgeAi(state.ph.value, state.tds.value, state.turbidity.value);
+        kioskRuntime.ml = previewMl;
+        kioskRuntime.temperature_c = null;
 
         el.headline.textContent = state.headline;
         el.subtitle.textContent = state.subtitle;
-        el.confidence.textContent = `Model confidence: ${state.confidence}%`;
+        el.confidence.textContent = mlSummaryText(previewMl, false);
+        renderEdgeAi(previewMl, { live: false });
 
         animateNumber(el.score, state.score, 0);
         el.scoreRing.style.stroke = meta.color;
@@ -1916,7 +2074,7 @@
           sevenStage: '7-stage reverse osmosis'
         }[key];
 
-        el.srSummary.textContent = `${stateName} sample. TDS ${formatNumber(state.tds.value)} ppm, pH ${state.ph.value.toFixed(1)}, turbidity ${state.turbidity.value.toFixed(1)} NTU. Water quality ${meta.label.toLowerCase()}. Model confidence ${state.confidence} percent.`;
+        el.srSummary.textContent = `${stateName} sample. TDS ${formatNumber(state.tds.value)} ppm, pH ${state.ph.value.toFixed(1)}, turbidity ${state.turbidity.value.toFixed(1)} NTU. Water quality ${meta.label.toLowerCase()}. ${el.confidence.textContent}.`;
 
         playHeroTransition();
       }
@@ -1994,6 +2152,8 @@
         apiUrl: '',
         live: false,
         source: 'preview',
+        ml: null,
+        temperature_c: null,
         ws: null,
         reconnectTimer: null,
         toastTimer: null
@@ -2049,9 +2209,16 @@
 
         const copy = recommendationCopy(data.filter_label);
         const meta = qualityMeta(data.score ?? 90);
+        const ml = (data.ml && typeof data.ml === 'object') ? data.ml : null;
+        const temp = (data.temperature_c !== null && data.temperature_c !== undefined && Number.isFinite(Number(data.temperature_c)))
+          ? Number(data.temperature_c)
+          : null;
+        kioskRuntime.ml = ml;
+        kioskRuntime.temperature_c = temp;
         el.headline.textContent = copy.headline;
         el.subtitle.textContent = copy.subtitle;
-        el.confidence.textContent = `Model confidence: ${data.confidence ?? 95}%`;
+        el.confidence.textContent = mlSummaryText(ml, true);
+        renderEdgeAi(ml, { live: true, temperature: temp });
         animateNumber(el.score, data.score ?? 90, 0);
         el.scoreRing.style.stroke = meta.color;
         el.scoreRing.style.strokeDashoffset = String(ringCircumference * (1 - (data.score ?? 90) / 100));
@@ -2066,6 +2233,7 @@
         updateSensor('ph', { value: data.ph, trend: phTrend }, 1, phStatus);
         updateSensor('turbidity', { value: data.turbidity, trend: turbTrend }, 1, turbidityStatus);
 
+        el.srSummary.textContent = `${data.hardware_mode === 'live' ? 'Live' : 'Simulated'} sample. TDS ${formatNumber(data.tds)} ppm, pH ${Number(data.ph).toFixed(2)}, turbidity ${Number(data.turbidity).toFixed(2)} NTU. ${copy.headline}. ${el.confidence.textContent}.`;
       }
 
       function scheduleReconnect() {
@@ -2079,12 +2247,14 @@
       }
 
       function setPiOffline(msg) {
+        const wasLive = kioskRuntime.live;
         kioskRuntime.live = false;
         kioskRuntime.source = 'preview';
         if (piEls.pill) piEls.pill.dataset.live = 'false';
         if (piEls.pillText) piEls.pillText.textContent = msg || 'Reconnecting to Pi 5...';
         if (piEls.liveMode) piEls.liveMode.textContent = 'Preview · Sample data';
         if (piEls.liveStamp) piEls.liveStamp.textContent = 'Demo preview';
+        if (wasLive) markEdgeAiStale();
         scheduleReconnect();
       }
 
@@ -2179,6 +2349,7 @@
             if (piEls.pillText) piEls.pillText.textContent = `Pi Offline · last seen ${result.ageSec ?? '?'}s ago`;
             if (piEls.liveMode) piEls.liveMode.textContent = 'Preview · Sample data';
             if (piEls.liveStamp) piEls.liveStamp.textContent = 'Demo preview';
+            markEdgeAiStale();
           }
         } catch (_) {
           if (cloudLive) {
@@ -2186,6 +2357,7 @@
             lastCloudTimestamp = null;
             if (piEls.pill) piEls.pill.dataset.live = 'false';
             if (piEls.pillText) piEls.pillText.textContent = 'Pi Offline';
+            markEdgeAiStale();
           }
         }
       }
@@ -2494,14 +2666,17 @@
       input.addEventListener('keydown', (e) => { if(e.key === 'Enter' && !e.shiftKey){ e.preventDefault(); sendMessage(); } });
 
       function getContext(){
+        const runtime = window.__waterKioskState || {};
         return {
           tds: document.getElementById('tdsValue')?.textContent,
           ph: document.getElementById('phValue')?.textContent,
           turbidity: document.getElementById('turbidityValue')?.textContent,
+          temperature_c: runtime.temperature_c ?? null,
           quality: document.getElementById('qualityLabel')?.textContent,
           recommendation: document.getElementById('recommendationTitle')?.textContent,
           confidence: document.getElementById('confidenceText')?.textContent,
-          source: window.__waterKioskState?.source || 'preview'
+          ml: runtime.ml || null,
+          source: runtime.source || 'preview'
         };
       }
       function getHistory(){

@@ -1,12 +1,13 @@
 {
-  "calibrated": false,
-  "notes": "Default constants until 2-point buffer calibration is performed on physical probes.",
+  "calibrated": true,
+  "calibration_version": 2,
+  "notes": "Adjusted against bottled mineral water (TDS 127 ppm, pH ~7.3, clear). Pi computes calibrated readings locally; server skips legacy recalibration when calibration_version >= 2.",
   "a0_tds_multiplier": 1.0,
   "a1_ph_multiplier": 2.0,
   "a2_turbidity_multiplier": 2.0,
-  "tds_k_value": 1.0,
-  "ph_neutral_voltage": 2.5,
+  "tds_k_value": 3.2152,
+  "ph_neutral_voltage": 1.978,
   "ph_slope": -5.7,
-  "turbidity_clear_voltage": 4.1,
+  "turbidity_clear_voltage": 1.624,
   "turbidity_slope": -1120.4
 }

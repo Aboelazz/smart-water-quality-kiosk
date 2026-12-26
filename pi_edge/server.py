@@ -27,6 +27,9 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
+from ml_predict import predict_potability
+from sensor_client import simulated_reference_voltages
+
 BASE_DIR = Path(__file__).resolve().parent
 CONFIG_PATH = BASE_DIR / "config.json"
 CALIBRATION_PATH = BASE_DIR / "calibration.json"
@@ -77,14 +80,15 @@ DEFAULT_CONFIG: dict[str, Any] = {
 }
 
 DEFAULT_CALIBRATION: dict[str, Any] = {
-    "calibrated": False,
+    "calibrated": True,
+    "calibration_version": 2,
     "a0_tds_multiplier": 1.0,
     "a1_ph_multiplier": 2.0,
     "a2_turbidity_multiplier": 2.0,
-    "tds_k_value": 1.0,
-    "ph_neutral_voltage": 2.5,
+    "tds_k_value": 3.2152,
+    "ph_neutral_voltage": 1.978,
     "ph_slope": -5.7,
-    "turbidity_clear_voltage": 4.1,
+    "turbidity_clear_voltage": 1.624,
     "turbidity_slope": -1120.4,
 }
 
@@ -240,7 +244,9 @@ class HardwareBridge:
             v_turb = statistics.median(v2_samples) * float(self.calibration["a2_turbidity_multiplier"])
             return v_tds, v_ph, v_turb
 
-        return 0.92, 2.50, 4.08
+        return simulated_reference_voltages(
+            self.calibration, float(self.config["default_temp_c"])
+        )
 
     def convert_readings(
         self,
@@ -418,8 +424,14 @@ class KioskState:
         self.latest: dict[str, Any] = {}
 
     def sample_once(self) -> dict[str, Any]:
+        temp_c = float(self.config["default_temp_c"])
         v_tds, v_ph, v_turb = self.bridge.read_median_voltages()
-        tds, ph, turbidity = self.bridge.convert_readings(v_tds, v_ph, v_turb)
+        tds, ph, turbidity = self.bridge.convert_readings(v_tds, v_ph, v_turb, temp_c)
+        try:
+            ml = predict_potability(ph, tds, turbidity, temp_c, tds_already_compensated=True)
+        except Exception as exc:  # noqa: BLE001 - keep telemetry flowing without ML
+            logger.warning("ML inference failed (%s); sending without ML fields", exc)
+            ml = None
 
         rule_cls = rule_classify(tds, turbidity)
         probs = self.classifier.predict_proba(np.array([[tds, ph, turbidity]]))[0]
@@ -447,6 +459,8 @@ class KioskState:
             "tds": tds,
             "ph": ph,
             "turbidity": turbidity,
+            "temperature_c": temp_c,
+            "calibration_version": 2 if self.calibration.get("calibrated", True) else 0,
             "filter_class": final_cls,
             "filter_label": filter_label,
             "confidence": conf_pct,
@@ -454,7 +468,8 @@ class KioskState:
             "ph_warning": ph_warning,
             "gate_state": self.bridge.gate_state,
             "gate_position": self.bridge.gate_position,
-            "calibrated": bool(self.calibration.get("calibrated", False)),
+            "calibrated": bool(self.calibration.get("calibrated", True)),
+            "ml": ml,
             "hardware_mode": self.bridge.hardware_mode,
             "trend": {
                 "tds": list(self.history["tds"]),

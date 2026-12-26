@@ -25,10 +25,27 @@ Parts of the project:
 ### Classification (Edge AI)
 
 Three models were benchmarked on the Decree 458/2007 rules: Random Forest,
-Decision Tree, and Logistic Regression. The deployed model is
-**Logistic Regression (~2 KB)**, trained in `pi_edge/server.py` and run
-locally on the Pi, so classification works offline. The server mirrors the
-same rules when it stores cloud readings.
+Decision Tree, and Logistic Regression (see `ml_pipeline/`). The deployed
+model is **Logistic Regression (~2 KB, `pi_edge/models/logistic_regression.joblib`)**.
+It runs offline on the Raspberry Pi 5 in `pi_edge/ml_predict.py`:
+
+- Uses joblib/scikit-learn when installed, otherwise the exported NumPy
+  weights (`pi_edge/models/logistic_weights.npz`) without pandas, otherwise
+  the Decree 458/2007 rules. All three paths return the same verdict shape.
+- Features match training: pH (temperature-corrected to 25 °C), TDS
+  (already compensated in the probe conversion), turbidity. Spikes are
+  median-filtered and out-of-range/NaN inputs are clamped or marked
+  `unknown` and never `safe`.
+- Each reading pushed to `/api/sensors/ingest` includes `ml`
+  (`band`, `ml_potability`, `ml_prob_potable`, `ml_confidence`,
+  `ml_source`, `safe`) and `temperature_c`. The dashboard's **Edge AI**
+  panel and the AI Water Expert chat both use these live values.
+- The Decree band is computed separately from the ML verdict: `potable`
+  (Class 0), `borderline` (one moderate exceedance), `unsafe` (severe or
+  two or more moderate exceedances; pH < 6 or > 9, TDS > 1500 ppm,
+  turbidity > 5 NTU, moderate pH 6–6.5 / 8.5–9, TDS 1000–1500, turbidity
+  1–5). `safe` is true only when the model says potable **and** the Decree
+  band is potable.
 
 Filter classes: **Class 0** no stage · **Class 1** 3-stage ·
 **Class 2** 5-stage · **Class 3** 7-stage RO. A separate warning fires when
@@ -37,6 +54,12 @@ reads about TDS 127–130 ppm, pH 7.3–7.8, turbidity ≤ 1.0 NTU.
 
 Note: the sensors measure physical/chemical parameters only. They do not
 detect bacteria or heavy metals.
+
+Run the offline ML/Pi-client tests on any machine (Python 3.10+):
+
+```bash
+python -m unittest discover -s pi_edge -p "test_*.py" -v
+```
 
 ## Run it on your computer
 
@@ -98,20 +121,38 @@ IN1 (GPIO 17, fill pump) and IN2 (GPIO 27, drain pump), 15 seconds per run,
 only one at a time; IN3/IN4 (GPIO 22/23) are wired for fans and currently
 unused. Pump buttons are on the website under **Water Pump Controls**.
 
-To put it on a Pi:
+To put it on a Pi (flat layout in `~/water_kiosk`):
 
 ```bash
-scp pi_edge/sensor_client.py pi_edge/config.json pi_edge/calibration.json pi@<pi-ip>:~/water_kiosk/
+scp pi_edge/sensor_client.py pi_edge/ml_predict.py pi_edge/config.json \
+    pi_edge/calibration.json pi_edge/deploy_ml.sh pi_edge/apply_calibration.sh \
+    pi@<pi-ip>:~/water_kiosk/
+scp -r pi_edge/models pi@<pi-ip>:~/water_kiosk/
 ssh pi@<pi-ip>
 cd ~/water_kiosk
-cp pi_edge/.env.example .env   # then set SENSOR_INGEST_KEY to the same value as Vercel
+cp .env.example .env   # then set SENSOR_INGEST_KEY to the same value as Vercel
 python3 -m venv --system-site-packages venv
 venv/bin/pip install adafruit-blinka adafruit-circuitpython-ads1x15 RPLCD gpiozero lgpio smbus2
-sed "s/PI_USER_PLACEHOLDER/$USER/g" pi_edge/aqua-edge-sensor.service | sudo tee /etc/systemd/system/aqua-edge-sensor.service
+sed "s/PI_USER_PLACEHOLDER/$USER/g" aqua-edge-sensor.service | sudo tee /etc/systemd/system/aqua-edge-sensor.service
 sudo systemctl daemon-reload
 sudo systemctl enable --now aqua-edge-sensor.service
+bash deploy_ml.sh          # checks deps, calibration v2, runs smoke tests, restarts service
 journalctl -u aqua-edge-sensor.service -f
 ```
+
+`calibration.json` carries `"calibration_version": 2`, which tells the
+server the Pi already converted raw voltages using the probe constants
+(`tds_k_value 3.2152`, `ph_neutral_voltage 1.978`,
+`turbidity_clear_voltage 1.624`) so it skips the legacy conversion in
+`sensor_calibration.js`. Older Pi clients that do not send the version keep
+using the legacy conversion on the server. `apply_calibration.sh` rewrites
+`calibration.json` with the same calibrated constants and refuses to run on
+an old `sensor_client.py`.
+
+To test without hardware, run `WATER_KIOSK_SIMULATE=1 python pi_edge/sensor_client.py`.
+Simulated mode feeds reference mineral-water voltages derived from the
+calibration constants, so the full conversion + Edge AI pipeline produces
+TDS ~127 ppm, pH ~7.3, turbidity 0.2 NTU.
 
 The client connects directly when it can. If the Pi sits behind a proxy
 (for example shared internet from another computer), set `https_proxy` /

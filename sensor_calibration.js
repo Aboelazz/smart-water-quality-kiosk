@@ -1,22 +1,22 @@
-// Calibration for the current AQUA-EDGE probe set, measured against a
-// bottled mineral water reference (TDS 127 ppm, pH ~7.3, clear).
+// Legacy calibration for OLD Pi clients, measured against a bottled mineral
+// water reference (TDS 127 ppm, pH ~7.3, clear).
 //
-// The Pi still sends engineering values computed with its old defaults.
-// This module converts them back to the conditioned voltages they came
-// from, then re-applies corrected constants, so the dashboard reads
-// correctly without waiting for a firmware update on the Pi.
+// Updated Pi clients (calibration_v2, see pi_edge/calibration.json) compute
+// calibrated engineering values on-device and send calibration_version: 2,
+// so server.js skips this module for them. It stays for older Pis that still
+// send readings computed with their built-in defaults.
 //
 // Worked out from the live reference readings (TDS 39.5, pH 8.15, NTU 10.4
-// as sent by the Pi):
+// as sent by the old Pi):
 //   TDS: conditioned V ~0.095 V gives 39.5 ppm with the old curve;
-//        x3.215 on the reported value maps it to 127 ppm
+//        x3.2152 on the reported value maps it to 127 ppm
 //   pH:  conditioned V ~1.79 V; a neutral point of 1.978 V maps it to 7.3
 //   NTU: conditioned V ~1.62 V in clear water, so clear baseline = 1.62 V
 //
-// To recalibrate later: measure fresh conditioned voltages on the Pi and
-// update the three constants below, then redeploy.
+// To recalibrate later: update pi_edge/calibration.json on the Pi (v2) and
+// keep these constants in sync for legacy payloads.
 
-const TDS_FACTOR = 3.215;          // multiplies the Pi-reported TDS
+const TDS_FACTOR = 3.2152;         // multiplies the old Pi-reported TDS
 const PH_NEUTRAL_VOLTAGE = 1.978;  // conditioned voltage that means pH 7
 const PH_SLOPE = -5.7;             // kept from the original probe setup
 const TURB_CLEAR_VOLTAGE = 1.624;  // conditioned voltage in clear water

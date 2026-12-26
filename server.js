@@ -27,7 +27,7 @@ Your domain expertise covers:
 
 SCOPE GUARDRAIL: Keep every answer focused on water science, water quality, sensors, plumbing, and water treatment/filtration. If asked about an unrelated topic, politely decline and steer the conversation back to water topics.
 
-When live sensor context is provided (TDS, pH, Turbidity, quality, recommendation), use it to answer questions like "this water", "current reading", or "العينة دي": state whether the water is safe to drink and which filter stages are needed, referencing the exact numbers. Be concise, accurate, and practical.`;
+When live sensor context is provided (TDS, pH, Turbidity, quality, recommendation), use it to answer questions like "this water", "current reading", or "العينة دي": state whether the water is safe to drink and which filter stages are needed, referencing the exact numbers. When Edge AI output is included (potable/not potable, probability, confidence, Decree 458/2007 band), explain it alongside the sensor values instead of inventing a confidence score. Be concise, accurate, and practical.`;
 
 const GEMINI_MODELS = [
   process.env.GEMINI_MODEL,
@@ -36,9 +36,37 @@ const GEMINI_MODELS = [
   'gemini-flash-latest'
 ].filter(Boolean);
 
+function mlOrigin(context, ar){
+  const source = context?.source;
+  const mlSource = context?.ml?.ml_source;
+  if(source === 'stale' || source === 'offline'){
+    return ar ? 'آخر قراءة من الراسبيري (غير متصل حاليًا)' : 'last reading from Pi, currently offline';
+  }
+  if(source === 'preview' || !source || mlSource === 'preview_logistic_weights'){
+    return ar ? 'معاينة من أوزان الموديل' : 'preview from exported model weights';
+  }
+  if(mlSource === 'decree_rules'){
+    return ar ? 'قواعد المرسوم 458/2007 (بدون موديل)' : 'Decree 458/2007 rules (no model)';
+  }
+  return ar ? 'محلي على الراسبيري' : 'local on Pi';
+}
+
+function describeMlContext(context){
+  const ml = context && context.ml && typeof context.ml === 'object' ? context.ml : null;
+  if(!ml) return '';
+  const pred = Number(ml.ml_potability) === 1 ? 'Potable' : Number(ml.ml_potability) === 0 ? 'Not potable' : '—';
+  const probNum = finiteNumberOrNull(ml.ml_prob_potable);
+  const confNum = finiteNumberOrNull(ml.ml_confidence);
+  const prob = probNum !== null ? probNum.toFixed(3) : '—';
+  const conf = confNum !== null ? `${Math.round(confNum)}%` : '—';
+  return ` Edge AI (${mlOrigin(context, false)}): ${pred}, P(potable)=${prob}, confidence=${conf}, Decree 458/2007 band=${ml.band || '—'}, source=${ml.ml_source || '—'}, combined safe=${ml.safe === true ? 'yes' : 'no'}.`;
+}
+
 function buildSystemInstruction(context){
+  const tempNum = finiteNumberOrNull(context?.temperature_c);
+  const temp = tempNum !== null ? `, temperature ${tempNum} °C` : '';
   const contextLine = context && (context.tds || context.ph || context.turbidity)
-    ? `\n\nLive dashboard context (current sample): TDS ${context.tds} ppm, pH ${context.ph}, Turbidity ${context.turbidity} NTU, quality: ${context.quality || '—'}, recommendation: ${context.recommendation || '—'}, gate_state: ${context.gateState || '—'} (${context.gatePosition ?? 0}%), source: ${context.source || 'preview'}.`
+    ? `\n\nLive dashboard context (current sample): TDS ${context.tds} ppm, pH ${context.ph}, Turbidity ${context.turbidity} NTU${temp}, quality: ${context.quality || '—'}, recommendation: ${context.recommendation || '—'}, source: ${context.source || 'preview'}.${describeMlContext(context)}`
     : '';
   return SYSTEM_PROMPT + contextLine;
 }
@@ -260,7 +288,25 @@ function analyzeSample(context, ar){
   const extra = context?.recommendation
     ? (ar ? ` (توصية اللوحة: ${context.recommendation})` : ` (Dashboard status: ${context.recommendation})`)
     : '';
-  return formatEvaluation(tds, ph, turbidity, ar, header, extra);
+  const base = formatEvaluation(tds, ph, turbidity, ar, header, extra);
+  const ml = context?.ml && typeof context.ml === 'object' ? context.ml : null;
+  if(!ml) return base;
+  const potNum = finiteNumberOrNull(ml.ml_potability);
+  const pred = potNum === 1
+    ? (ar ? 'صالحة للشرب' : 'Potable')
+    : potNum === 0
+      ? (ar ? 'غير صالحة للشرب' : 'Not potable')
+      : '—';
+  const probNum = finiteNumberOrNull(ml.ml_prob_potable);
+  const confNum = finiteNumberOrNull(ml.ml_confidence);
+  const prob = probNum !== null ? probNum.toFixed(3) : '—';
+  const conf = confNum !== null ? `${Math.round(confNum)}%` : '—';
+  const source = ml.ml_source ? ` (${ml.ml_source})` : '';
+  const origin = mlOrigin(context, ar);
+  const mlLine = ar
+    ? `توقع Edge AI (${origin}): ${pred} — احتمال الصلاحية ${prob}، الثقة ${conf}، تصنيف المرسوم 458/2007: ${ml.band || '—'}${source}.`
+    : `Edge AI (${origin}): ${pred} — P(potable) ${prob}, confidence ${conf}, Decree 458/2007 band: ${ml.band || '—'}${source}.`;
+  return `${base}\n${mlLine}`;
 }
 
 function extractInlineReadings(norm){
@@ -760,6 +806,20 @@ async function getSensorCollection(){
   return client.db().collection('sensors');
 }
 
+const CALIBRATION_VERSION = 2;
+const ML_BANDS = new Set(['potable', 'borderline', 'unsafe', 'unknown']);
+
+function finiteNumberOrNull(value){
+  if(value === null || value === undefined || value === '' || typeof value === 'boolean') return null;
+  const num = Number(value);
+  return Number.isFinite(num) ? num : null;
+}
+
+function roundTo(value, decimals){
+  const factor = 10 ** decimals;
+  return Math.round(value * factor) / factor;
+}
+
 function classifyWater(tds, ph, turbidity){
   // Mirrors pi_edge/server.py (Decree 458/2007 rules + quality score).
   let label = 'No Filter';
@@ -786,6 +846,7 @@ function toTelemetryData(doc){
     confidence: doc.confidence,
     filter_label: doc.filter_label,
     ml: doc.ml || null,
+    calibration_version: doc.calibration_version ?? 1,
     timestamp: doc.receivedAt,
     hardware_mode: 'live',
     source: 'cloud-push',
@@ -872,27 +933,44 @@ app.post('/api/sensors/ingest', async (req, res) => {
     }
     values[field] = num;
   }
-  const calibrated = applyCalibration(values);
+  // Pi clients with calibration_version >= 2 send values already calibrated
+  // on-device (pi_edge/calibration.json). Older clients omit it and keep
+  // getting the legacy sensor_calibration.js conversion.
+  const incomingCalVersion = finiteNumberOrNull(body.calibration_version);
+  const calibratedByPi = incomingCalVersion !== null && incomingCalVersion >= CALIBRATION_VERSION;
+  const calibrated = calibratedByPi
+    ? { tds: roundTo(values.tds, 1), ph: roundTo(values.ph, 2), turbidity: roundTo(values.turbidity, 2) }
+    : applyCalibration(values);
   const tds = calibrated.tds;
   const ph = calibrated.ph;
   const turbidity = calibrated.turbidity;
   const classified = classifyWater(tds, ph, turbidity);
   const deviceId = typeof body.deviceId === 'string' ? body.deviceId.slice(0, 64) : 'unknown';
-  const temperature_c = Number.isFinite(Number(body.temperature_c)) ? Number(body.temperature_c) : null;
-  const ml = (body.ml && typeof body.ml === 'object') ? {
-    band: typeof body.ml.band === 'string' ? body.ml.band.slice(0, 32) : null,
-    ml_potability: Number.isFinite(Number(body.ml.ml_potability)) ? Number(body.ml.ml_potability) : null,
-    ml_prob_potable: Number.isFinite(Number(body.ml.ml_prob_potable)) ? Number(body.ml.ml_prob_potable) : null,
-    ml_confidence: Number.isFinite(Number(body.ml.ml_confidence)) ? Number(body.ml.ml_confidence) : null,
-    ml_source: typeof body.ml.ml_source === 'string' ? body.ml.ml_source.slice(0, 64) : null,
-    safe: body.ml.safe === true
-  } : null;
+  const rawTemp = finiteNumberOrNull(body.temperature_c);
+  const temperature_c = rawTemp !== null && rawTemp >= -20 && rawTemp <= 80 ? roundTo(rawTemp, 1) : null;
+  let ml = null;
+  if(body.ml && typeof body.ml === 'object' && !Array.isArray(body.ml)){
+    const pot = finiteNumberOrNull(body.ml.ml_potability);
+    const prob = finiteNumberOrNull(body.ml.ml_prob_potable);
+    const conf = finiteNumberOrNull(body.ml.ml_confidence);
+    const band = typeof body.ml.band === 'string' ? body.ml.band.slice(0, 32) : null;
+    ml = {
+      band: ML_BANDS.has(band) ? band : null,
+      ml_potability: pot === 0 || pot === 1 ? pot : null,
+      ml_prob_potable: prob !== null && prob >= 0 && prob <= 1 ? prob : null,
+      ml_confidence: conf !== null && conf >= 0 && conf <= 100 ? Math.round(conf) : null,
+      ml_source: typeof body.ml.ml_source === 'string' ? body.ml.ml_source.slice(0, 64) : null,
+      safe: body.ml.safe === true
+    };
+    if(ml.ml_potability === null && ml.ml_prob_potable === null && ml.ml_confidence === null && !ml.ml_source) ml = null;
+  }
   const doc = {
     tds, ph, turbidity,
     temperature_c,
     score: classified.score,
     confidence: classified.confidence,
     filter_label: classified.filter_label,
+    calibration_version: calibratedByPi ? CALIBRATION_VERSION : 1,
     ml,
     receivedAt: new Date().toISOString(),
     deviceId

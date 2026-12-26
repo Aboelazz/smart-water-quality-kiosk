@@ -14,7 +14,7 @@ Settings come from the environment or a .env file next to this script
     SENSOR_INGEST_KEY   required, must match the server
     API_URL             default https://smart-water-quality-kiosk.vercel.app/api/sensors/ingest
     PUSH_INTERVAL_SEC   default 3
-    WATER_KIOSK_SIMULATE=1  test with fixed voltages instead of the ADC
+    WATER_KIOSK_SIMULATE=1  test with reference mineral-water voltages instead of the ADC
 """
 
 from __future__ import annotations
@@ -46,6 +46,12 @@ DEFAULT_PUSH_INTERVAL_S = 3.0
 SAMPLE_COUNT = 15
 SAMPLE_INTERVAL_S = 0.02
 HTTP_TIMEOUT_S = 5
+CALIBRATION_VERSION = 2
+
+# Simulated mode (WATER_KIOSK_SIMULATE=1) feeds reference mineral-water
+# voltages, the same water used for calibration (TDS 127 ppm, pH 7.3, clear).
+REFERENCE_TDS_PPM = 127.0
+REFERENCE_PH = 7.3
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 logger = logging.getLogger("aqua-edge-sensor")
@@ -58,14 +64,19 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "default_temp_c": 25.0,
 }
 
+# Calibrated against bottled mineral water (TDS 127 ppm, pH ~7.3, clear).
+# calibration_version=2 tells the server these values are already calibrated
+# so it skips the legacy sensor_calibration.js conversion.
 DEFAULT_CALIBRATION: dict[str, Any] = {
+    "calibrated": True,
+    "calibration_version": CALIBRATION_VERSION,
     "a0_tds_multiplier": 1.0,    # TDS direct (no divider)
     "a1_ph_multiplier": 2.0,     # pH through 10k/10k divider
     "a2_turbidity_multiplier": 2.0,  # Turbidity through 10k/10k divider
-    "tds_k_value": 1.0,
-    "ph_neutral_voltage": 2.5,
+    "tds_k_value": 3.2152,
+    "ph_neutral_voltage": 1.978,
     "ph_slope": -5.7,
-    "turbidity_clear_voltage": 4.1,
+    "turbidity_clear_voltage": 1.624,
     "turbidity_slope": -1120.4,  # kept for parity; conversion uses 4.2 factor below
 }
 
@@ -133,11 +144,45 @@ def init_ads_channels(config: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def read_median_voltages(channels: dict[str, Any] | None, calibrate: dict[str, Any]) -> tuple[float, float, float]:
+def _tds_curve(v: float) -> float:
+    return 133.42 * (v ** 3) - 255.86 * (v ** 2) + 857.39 * v
+
+
+def _tds_voltage_for_ppm(ppm: float, k_value: float) -> float:
+    """Newtons method: find the TDS voltage whose cubic curve yields `ppm`."""
+    target = max(0.0, ppm) * 2.0 / max(k_value, 1e-6)
+    v = 0.1
+    for _ in range(24):
+        f = _tds_curve(v) - target
+        d = 400.26 * (v ** 2) - 511.72 * v + 857.39
+        step = f / d
+        v = min(3.0, max(0.0, v - step))
+        if abs(step) < 1e-9:
+            break
+    return v
+
+
+def simulated_reference_voltages(calibrate: dict[str, Any], temp_c: float = 25.0) -> tuple[float, float, float]:
+    """Conditioned voltages that convert to the bottled mineral-water reference.
+
+    Returned for simulated mode so tests/demos exercise the real conversion,
+    Edge AI and Decree pipeline with TDS ~127 ppm, pH ~7.3, turbidity 0.2 NTU.
+    """
+    comp_coeff = 1.0 + 0.02 * (temp_c - 25.0)
+    v_tds = _tds_voltage_for_ppm(REFERENCE_TDS_PPM, float(calibrate["tds_k_value"])) * comp_coeff
+    v_ph = float(calibrate["ph_neutral_voltage"]) + (REFERENCE_PH - 7.0) * (3.5 / float(calibrate["ph_slope"]))
+    v_turb = float(calibrate["turbidity_clear_voltage"]) + 0.004
+    return v_tds, v_ph, v_turb
+
+
+def read_median_voltages(
+    channels: dict[str, Any] | None,
+    calibrate: dict[str, Any],
+    temp_c: float = 25.0,
+) -> tuple[float, float, float]:
     """Median of 15 samples per channel, then divider multipliers (mirrors server.py)."""
     if channels is None:
-        # Simulated fallback voltages (same constants as server.py simulated mode)
-        return 0.92, 2.50, 4.08
+        return simulated_reference_voltages(calibrate, temp_c)
     v0: list[float] = []
     v1: list[float] = []
     v2: list[float] = []
@@ -431,8 +476,8 @@ def main() -> None:
                     _sleep_or_stop(backoff)
                     continue
 
-            v_tds, v_ph, v_turb = read_median_voltages(channels if not simulate else None, calibrate)
             temp_c = float(config.get("default_temp_c", 25.0))
+            v_tds, v_ph, v_turb = read_median_voltages(channels if not simulate else None, calibrate, temp_c)
             tds, ph, turbidity = convert_readings(v_tds, v_ph, v_turb, calibrate, temp_c)
 
             if not simulate:
@@ -453,7 +498,9 @@ def main() -> None:
             ml = None
             if predict_potability is not None:
                 try:
-                    ml = predict_potability(ph, tds, turbidity, temp_c)
+                    # convert_readings already corrects TDS to 25 degC; pH still
+                    # needs the ML module's temperature correction.
+                    ml = predict_potability(ph, tds, turbidity, temp_c, tds_already_compensated=True)
                 except Exception as exc:  # noqa: BLE001
                     logger.warning("ML inference failed (%s); sending without ML fields", exc)
                     ml = None
@@ -463,11 +510,20 @@ def main() -> None:
                 "ph": ph,
                 "turbidity": turbidity,
                 "temperature_c": temp_c,
+                "calibration_version": CALIBRATION_VERSION if calibrate.get("calibrated", True) else 0,
                 "deviceId": platform.node() or "unknown",
                 "client_ts": datetime.now(timezone.utc).isoformat(),
             }
             if ml is not None:
                 payload["ml"] = ml
+                logger.info(
+                    "Edge AI: %s (P=%.3f, confidence=%d%%, band=%s, source=%s)",
+                    "potable" if ml.get("ml_potability") == 1 else "not potable",
+                    float(ml.get("ml_prob_potable") or 0.0),
+                    int(ml.get("ml_confidence") or 0),
+                    ml.get("band"),
+                    ml.get("ml_source"),
+                )
 
             if not simulate and relays is None:
                 try:
