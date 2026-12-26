@@ -18,7 +18,7 @@
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
 
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
@@ -240,6 +240,21 @@
       font-size: 12.5px;
       font-weight: 500;
       letter-spacing: -0.005em;
+    }
+
+    .tribble-signature {
+      font-family: 'Caveat', cursive;
+      font-size: 26px;
+      font-weight: 700;
+      line-height: 1;
+      letter-spacing: 0.01em;
+      color: #102A43;
+      background: linear-gradient(120deg, rgba(50, 198, 198, 0.18), rgba(22, 119, 200, 0.10));
+      border: 1px solid rgba(22, 119, 200, 0.22);
+      border-radius: 999px;
+      padding: 5px 16px 7px;
+      transform: rotate(-1.5deg);
+      box-shadow: 0 1px 3px rgba(16, 42, 67, 0.10);
     }
 
     .meta-divider {
@@ -1332,7 +1347,7 @@
   <main class="page-shell">
     <div class="report-meta">
       <div class="report-location">
-        <span>Tribble JEE</span>
+        <span class="tribble-signature">Tribble JEE</span>
       </div>
       <div class="live-status">
         <span class="live-dot" aria-hidden="true"></span>
