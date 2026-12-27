@@ -3,13 +3,19 @@
 #
 # Run on the Pi from the deployed water_kiosk folder (~/water_kiosk) after
 # copying the updated pi_edge files there:
-#   sensor_client.py, ml_predict.py, calibration.json, deploy_ml.sh, models/
+#   sensor_client.py, ml_predict.py, calibration.json, deploy_ml.sh,
+#   diagnose_calibrate.py, fix_pi.sh, models/
 #
 # The script checks the files, upgrades calibration.json to calibration v2,
 # installs numpy/joblib/scikit-learn in the venv if needed, runs offline
 # inference smoke tests (joblib + NumPy paths) and restarts the service.
 # If joblib/scikit-learn cannot be installed, ml_predict.py still works via
 # the exported NumPy weights (models/logistic_weights.npz).
+#
+# For the full live fix (deploy + raw ADS1115 diagnostics + recalibration
+# against bottled mineral water + restart + journal/cloud verification), run
+#   bash fix_pi.sh
+# Set SKIP_RESTART=1 to let a caller (fix_pi.sh) handle the restart itself.
 
 set -euo pipefail
 
@@ -127,7 +133,9 @@ assert r["ml_source"] == "logistic_weights.npz"
 PY
 
 echo "[5/5] Restarting $SERVICE_NAME"
-if command -v systemctl >/dev/null 2>&1 && systemctl cat "$SERVICE_NAME" >/dev/null 2>&1; then
+if [ "${SKIP_RESTART:-0}" = "1" ]; then
+  echo "  SKIP_RESTART=1 set; restart is handled by the caller."
+elif command -v systemctl >/dev/null 2>&1 && systemctl cat "$SERVICE_NAME" >/dev/null 2>&1; then
   sudo systemctl restart "$SERVICE_NAME"
   sleep 8
   systemctl --no-pager --full status "$SERVICE_NAME" | sed -n '1,12p' || true

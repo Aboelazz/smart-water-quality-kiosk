@@ -126,6 +126,7 @@ To put it on a Pi (flat layout in `~/water_kiosk`):
 ```bash
 scp pi_edge/sensor_client.py pi_edge/ml_predict.py pi_edge/config.json \
     pi_edge/calibration.json pi_edge/deploy_ml.sh pi_edge/apply_calibration.sh \
+    pi_edge/diagnose_calibrate.py pi_edge/fix_pi.sh \
     pi_edge/aqua-edge-sensor.service pi_edge/.env.example \
     pi@<pi-ip>:~/water_kiosk/
 scp -r pi_edge/models pi@<pi-ip>:~/water_kiosk/
@@ -148,6 +149,30 @@ restarts `aqua-edge-sensor.service`. The dashboard Edge AI panel switches from
 "Awaiting ML payload" to live potable/not-potable, confidence and Decree band
 as soon as the first v2 reading arrives (or after a browser refresh of the
 service worker cache `smart-water-v3`).
+
+To recalibrate against live probes, submerge them in the reference bottled
+mineral water (label TDS 127 ppm, pH ~7.3, clear) and run the one-command fix
+on the Pi:
+
+```bash
+cd ~/water_kiosk
+bash fix_pi.sh
+```
+
+`fix_pi.sh` runs `deploy_ml.sh` (no double restart), checks that no stray
+`sensor_client.py` process is holding the old code, stops the service and
+prints 15 consecutive raw ADS1115 voltages (A0 TDS, A1 pH, A2 turbidity) with
+median/std/min/max/p2p. It solves `tds_k_value` (with temperature
+compensation), `ph_neutral_voltage` (target pH 7.3, clamped 0–14) and
+`turbidity_clear_voltage` (clear water ≤ 0.5 NTU) from the live medians,
+verifies each formula still responds in both directions to voltage changes,
+backs up `calibration.json`, writes v2 atomically, restarts the service, shows
+`journalctl -u aqua-edge-sensor.service -n 20 --no-pager` and checks that a
+fresh v2 + ML payload reached the cloud. A flatlined or rail-saturated channel
+(such as a stuck or dried-out pH probe) is warned about and left untouched
+instead of being given a fake perfect reading; fix the probe/wiring and rerun.
+For a read-only report that changes nothing, run
+`venv/bin/python diagnose_calibrate.py`.
 
 `calibration.json` carries `"calibration_version": 2`, which tells the
 server the Pi already converted raw voltages using the probe constants
