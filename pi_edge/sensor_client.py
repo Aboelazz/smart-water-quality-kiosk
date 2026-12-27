@@ -303,13 +303,46 @@ def init_relays() -> dict[int, Any]:
     return devices
 
 
-def post_command_status(base: str, api_key: str, command_id: str, status: str) -> None:
-    try:
-        code, body = post_reading(f"{base}/commands/{command_id}/status", api_key, {"status": status})
-        if not (200 <= code < 300):
+def post_command_status(base: str, api_key: str, command_id: str, status: str,
+                        attempts: int = 3) -> bool:
+    """POST a command status update, retrying transient failures.
+
+    Completion updates use the default retries; "running" is sent once so a
+    network outage cannot delay the local 15-second relay shutoff deadline.
+    """
+    delay = 0.5
+    for attempt in range(1, max(1, attempts) + 1):
+        try:
+            code, body = post_reading(f"{base}/commands/{command_id}/status", api_key, {"status": status})
+        except Exception as exc:  # noqa: BLE001
+            if attempt >= attempts:
+                logger.warning("Command status post failed (%s) after %d attempt(s): %s", status, attempt, exc)
+                return False
+            logger.warning(
+                "Command status post failed (%s, attempt %d/%d): %s; retrying in %.1fs",
+                status, attempt, attempts, exc, delay,
+            )
+            time.sleep(delay)
+            delay *= 2
+            continue
+        if 200 <= code < 300:
+            return True
+        if 400 <= code < 500:
             logger.warning("Command status %s for %s -> HTTP %d: %s", status, command_id[:8], code, body[:200])
-    except Exception as exc:  # noqa: BLE001
-        logger.warning("Command status post failed (%s): %s", status, exc)
+            return False
+        if attempt >= attempts:
+            logger.warning(
+                "Command status %s for %s -> HTTP %d after %d attempt(s): %s",
+                status, command_id[:8], code, attempt, body[:200],
+            )
+            return False
+        logger.warning(
+            "Command status %s for %s -> HTTP %d (attempt %d/%d); retrying in %.1fs",
+            status, command_id[:8], code, attempt, attempts, delay,
+        )
+        time.sleep(delay)
+        delay *= 2
+    return False
 
 
 def poll_and_drive_pumps(base: str, api_key: str, relays: dict[int, Any] | None,
@@ -355,7 +388,7 @@ def poll_and_drive_pumps(base: str, api_key: str, relays: dict[int, Any] | None,
         logger.info("Pump %s started for %.0fs (command %s%s)", pump, duration, cmd_id[:8], " [simulated]" if simulate else "")
         deadlines[pump] = now + duration
         active[pump] = cmd_id
-        post_command_status(base, api_key, cmd_id, "running")
+        post_command_status(base, api_key, cmd_id, "running", attempts=1)
         break
 
 

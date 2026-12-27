@@ -55,10 +55,12 @@ reads about TDS 127–130 ppm, pH 7.3–7.8, turbidity ≤ 1.0 NTU.
 Note: the sensors measure physical/chemical parameters only. They do not
 detect bacteria or heavy metals.
 
-Run the offline ML/Pi-client tests on any machine (Python 3.10+):
+Run the offline ML/Pi-client and pump-command tests on any machine
+(Python 3.10+ and Node.js 18+):
 
 ```bash
 python -m unittest discover -s pi_edge -p "test_*.py" -v
+node --test test/pump_commands.test.js
 ```
 
 ## Run it on your computer
@@ -120,6 +122,10 @@ ppm / pH / NTU, shows them on the 16×2 I2C LCD, and pushes them to
 IN1 (GPIO 17, fill pump) and IN2 (GPIO 27, drain pump), 15 seconds per run,
 only one at a time; IN3/IN4 (GPIO 22/23) are wired for fans and currently
 unused. Pump buttons are on the website under **Water Pump Controls**.
+If a completion report is lost (network drop or Pi restart), the server
+automatically marks the run timed out after 15s + 15s grace and re-enables
+the buttons; the Pi also retries failed completion reports, and the browser
+unlocks itself as a final fallback.
 
 To put it on a Pi (flat layout in `~/water_kiosk`):
 
@@ -148,7 +154,7 @@ the old `calibration.json`, upgrades it to v2, smoke-tests the model and
 restarts `aqua-edge-sensor.service`. The dashboard Edge AI panel switches from
 "Awaiting ML payload" to live potable/not-potable, confidence and Decree band
 as soon as the first v2 reading arrives (or after a browser refresh of the
-service worker cache `smart-water-v3`).
+service worker cache `smart-water-v5`).
 
 To recalibrate against live probes, submerge them in the reference bottled
 mineral water (label TDS 127 ppm, pH ~7.3, clear) and run the one-command fix

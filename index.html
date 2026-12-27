@@ -2701,6 +2701,12 @@
       const pumpFillBtn = document.getElementById('pumpFillBtn');
       const pumpDrainBtn = document.getElementById('pumpDrainBtn');
       const pumpStatusText = document.getElementById('pumpStatusText');
+      const PUMP_DEFAULT_DURATION_SEC = 15;
+      // Safety margins beyond the server's own reconciliation (45s queued
+      // expiry, duration + 15s running timeout) so the UI can never stay
+      // disabled forever even if a status update is lost.
+      const PUMP_PENDING_CLIENT_MS = 60000;
+      const PUMP_CLIENT_GRACE_MS = 30000;
 
       function setPumpStatus(text, tone){
         if(!pumpStatusText) return;
@@ -2717,25 +2723,54 @@
           const res = await fetch('/api/sensors/commands/latest', { cache: 'no-store' });
           if(!res.ok) return;
           const result = await res.json();
-          const cmd = result.command;
+          const cmd = result && result.command;
           if(!cmd){ setPumpStatus('No pump commands yet.'); setPumpButtonsDisabled(false); return; }
           const name = cmd.pump === 1 ? 'Fill pump' : 'Drain pump';
+          const durationSec = Number(cmd.durationSec) > 0 ? Number(cmd.durationSec) : PUMP_DEFAULT_DURATION_SEC;
           if(cmd.status === 'pending'){
-            setPumpButtonsDisabled(true);
-            setPumpStatus(`${name} queued — the Pi will start it within a few seconds.`);
-          } else if(cmd.status === 'running' && cmd.startedAt){
-            setPumpButtonsDisabled(true);
-            const remaining = Math.max(0, Math.ceil((new Date(cmd.startedAt).getTime() + cmd.durationSec * 1000 - Date.now()) / 1000));
-            setPumpStatus(`${name} running — stops in ${remaining}s.`, 'ok');
+            const createdMs = Date.parse(cmd.createdAt || '');
+            if(Number.isFinite(createdMs) && Date.now() - createdMs > PUMP_PENDING_CLIENT_MS){
+              setPumpButtonsDisabled(false);
+              setPumpStatus(`${name} command timed out before the Pi picked it up.`, 'error');
+            } else {
+              setPumpButtonsDisabled(true);
+              setPumpStatus(`${name} queued — the Pi will start it within a few seconds.`);
+            }
+          } else if(cmd.status === 'running'){
+            const startedMs = Date.parse(cmd.startedAt || cmd.createdAt || '');
+            if(!Number.isFinite(startedMs)){
+              setPumpButtonsDisabled(false);
+              setPumpStatus(`${name} status unknown — controls unlocked.`, 'error');
+            } else {
+              const elapsedMs = Date.now() - startedMs;
+              const remaining = Math.max(0, Math.ceil((startedMs + durationSec * 1000 - Date.now()) / 1000));
+              if(elapsedMs > durationSec * 1000 + PUMP_CLIENT_GRACE_MS){
+                setPumpButtonsDisabled(false);
+                setPumpStatus(`${name} run ended — controls unlocked.`, 'ok');
+              } else if(remaining > 0){
+                setPumpButtonsDisabled(true);
+                setPumpStatus(`${name} running — stops in ${remaining}s.`, 'ok');
+              } else {
+                setPumpButtonsDisabled(true);
+                setPumpStatus(`${name} finishing — confirming stop…`, 'ok');
+              }
+            }
           } else if(cmd.status === 'done'){
             setPumpButtonsDisabled(false);
-            setPumpStatus(`${name} finished its 15-second run.`, 'ok');
+            setPumpStatus(`${name} finished its ${durationSec}-second run.`, 'ok');
           } else if(cmd.status === 'expired'){
             setPumpButtonsDisabled(false);
             setPumpStatus(`${name} command expired before the Pi picked it up.`);
           } else if(cmd.status === 'failed'){
             setPumpButtonsDisabled(false);
-            setPumpStatus(`${name} failed to run on the Pi.`, 'error');
+            if(cmd.failureReason === 'timeout'){
+              setPumpStatus(`${name} status timed out — controls unlocked, you can try again.`, 'error');
+            } else {
+              setPumpStatus(`${name} failed to run on the Pi.`, 'error');
+            }
+          } else {
+            setPumpButtonsDisabled(false);
+            setPumpStatus('Pump controls ready.');
           }
         } catch (_) { /* transient network error */ }
       }

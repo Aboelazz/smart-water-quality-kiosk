@@ -2,8 +2,8 @@
    Caches ONLY the static application shell (HTML, manifest, icons).
    API responses (/api/*) are NEVER cached: sensor data and AI replies
    always come from the network so stale readings are never shown as live. */
-const CACHE_NAME = 'smart-water-v4';
-const CDN_CACHE_NAME = 'smart-water-cdn-v4';
+const CACHE_NAME = 'smart-water-v5';
+const CDN_CACHE_NAME = 'smart-water-cdn-v5';
 
 const SHELL_ASSETS = [
   '/',

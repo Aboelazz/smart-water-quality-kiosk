@@ -1002,6 +1002,10 @@ app.get('/api/sensors/latest', async (req, res) => {
 // One pump at a time; pending commands older than 45s expire unexecuted.
 const PUMP_DURATION_SEC = 15;
 const COMMAND_EXPIRY_MS = 45000;
+// A running command whose Pi never reports back (network drop, Pi restart,
+// missed completion POST, ...) is reconciled to failed/timeout after
+// duration + this grace window so the controls can never stay locked.
+const COMMAND_RUN_GRACE_MS = 15000;
 let memoryCommands = [];
 
 async function getCommandsCollection(){
@@ -1025,6 +1029,7 @@ function publicCommand(doc){
     pump: doc.pump,
     durationSec: doc.durationSec,
     status: doc.status,
+    failureReason: doc.failureReason || null,
     createdAt: doc.createdAt,
     startedAt: doc.startedAt || null,
     finishedAt: doc.finishedAt || null
@@ -1041,50 +1046,121 @@ async function loadLatestCommand(){
   } catch(err) {
     console.warn('Command store read failed, using memory fallback:', err.message);
   }
-  return memoryCommands.length ? memoryCommands[memoryCommands.length - 1] : null;
+  if(!memoryCommands.length) return null;
+  return memoryCommands.slice()
+    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())[0];
 }
 
-async function listPendingCommands(){
-  let pending = [];
+async function findCommandById(id){
   try {
     const col = await getCommandsCollection();
     if(col){
-      pending = await col.find({ status: 'pending' }).sort({ createdAt: 1 }).toArray();
-    } else {
-      pending = memoryCommands.filter(c => c.status === 'pending');
+      const doc = await col.findOne({ _id: String(id) });
+      if(doc) return doc;
+    }
+  } catch(err) {
+    console.warn('Command lookup failed, using memory fallback:', err.message);
+  }
+  return memoryCommands.find(c => String(c._id) === String(id)) || null;
+}
+
+// Move a command to a terminal status when it is stale, without waiting for
+// the Pi to report back. Safe to call repeatedly.
+async function reconcileCommand(doc){
+  if(!doc) return null;
+  const now = Date.now();
+  if(doc.status === 'pending'){
+    const createdMs = new Date(doc.createdAt).getTime();
+    if(Number.isFinite(createdMs) && now - createdMs > COMMAND_EXPIRY_MS){
+      const updated = await updateCommandStatus(doc._id, 'expired').catch(() => null);
+      return updated || doc;
+    }
+  } else if(doc.status === 'running'){
+    const startedMs = new Date(doc.startedAt || doc.createdAt).getTime();
+    const durationSec = Number(doc.durationSec) > 0 ? Number(doc.durationSec) : PUMP_DURATION_SEC;
+    if(Number.isFinite(startedMs) && now - startedMs > durationSec * 1000 + COMMAND_RUN_GRACE_MS){
+      const updated = await updateCommandStatus(doc._id, 'failed', { failureReason: 'timeout' }).catch(() => null);
+      return updated || doc;
+    }
+  }
+  return doc;
+}
+
+async function listPendingCommands(){
+  let open = [];
+  let usedMongo = false;
+  try {
+    const col = await getCommandsCollection();
+    if(col){
+      open = await col.find({ status: { $in: ['pending', 'running'] } }).sort({ createdAt: 1 }).toArray();
+      usedMongo = true;
     }
   } catch(err) {
     console.warn('Command pending list failed, using memory fallback:', err.message);
-    pending = memoryCommands.filter(c => c.status === 'pending');
+  }
+  if(!usedMongo){
+    open = memoryCommands.filter(c => c.status === 'pending' || c.status === 'running');
   }
   const fresh = [];
-  for(const cmd of pending){
-    if(Date.now() - new Date(cmd.createdAt).getTime() > COMMAND_EXPIRY_MS){
-      await updateCommandStatus(cmd._id, 'expired').catch(() => {});
-    } else {
-      fresh.push(cmd);
+  for(const cmd of open){
+    const reconciled = await reconcileCommand(cmd);
+    if(reconciled && reconciled.status === 'pending'){
+      fresh.push(reconciled);
     }
   }
   return fresh;
 }
 
-async function updateCommandStatus(id, status){
-  const patch = { status };
-  const now = new Date().toISOString();
-  if(status === 'running') patch.startedAt = now;
-  if(status === 'done' || status === 'failed' || status === 'expired') patch.finishedAt = now;
+async function updateCommandStatus(id, status, opts = {}){
+  const existing = await findCommandById(id);
+  if(!existing) return null;
+  const current = existing.status;
+  const patch = {};
+
+  if(status === 'running'){
+    if(current === 'running') return existing;
+    if(current !== 'pending') return existing;
+    patch.status = 'running';
+    patch.startedAt = new Date().toISOString();
+  } else if(status === 'done' || status === 'failed' || status === 'expired'){
+    if(current === status) return existing;
+    if(current === 'done' || current === 'failed' || current === 'expired'){
+      // Let a real Pi completion correct a server-side timeout guess, but
+      // never let a late/replayed update overwrite any other final state.
+      const upgradesTimeout = current === 'failed' && existing.failureReason === 'timeout'
+        && (status === 'done' || status === 'failed');
+      if(!upgradesTimeout) return existing;
+    }
+    patch.status = status;
+    patch.finishedAt = new Date().toISOString();
+    patch.failureReason = status === 'failed' ? (opts.failureReason || null) : null;
+  } else {
+    return existing;
+  }
+
   try {
     const col = await getCommandsCollection();
     if(col){
-      await col.updateOne({ _id: String(id) }, { $set: patch });
-      return col.findOne({ _id: String(id) });
+      const result = await col.updateOne({ _id: String(id), status: current }, { $set: patch });
+      if(result && result.matchedCount === 0){
+        const raced = await col.findOne({ _id: String(id) });
+        return raced || existing;
+      }
+      const saved = await col.findOne({ _id: String(id) });
+      return saved || { ...existing, ...patch };
     }
   } catch(err) {
     console.warn('Command status update failed, using memory fallback:', err.message);
   }
   const mem = memoryCommands.find(c => String(c._id) === String(id));
-  if(mem){ Object.assign(mem, patch); return mem; }
-  return null;
+  if(mem){
+    if(mem.status === current){
+      Object.assign(mem, patch);
+      return mem;
+    }
+    return mem;
+  }
+  return { ...existing, ...patch };
 }
 
 function controlKeyFrom(req){
@@ -1102,9 +1178,9 @@ app.post('/api/sensors/commands', async (req, res) => {
     res.status(400).json({ error: 'invalid_pump', detail: 'pump must be 1 (fill) or 2 (drain)' });
     return;
   }
-  const latest = await loadLatestCommand().catch(() => null);
-  if(latest && (latest.status === 'pending' || latest.status === 'running')
-     && Date.now() - new Date(latest.createdAt).getTime() < 90000){
+  const latestRaw = await loadLatestCommand().catch(() => null);
+  const latest = await reconcileCommand(latestRaw).catch(() => latestRaw);
+  if(latest && (latest.status === 'pending' || latest.status === 'running')){
     res.status(409).json({ error: 'pump_busy', command: publicCommand(latest) });
     return;
   }
@@ -1113,6 +1189,7 @@ app.post('/api/sensors/commands', async (req, res) => {
     pump,
     durationSec: PUMP_DURATION_SEC,
     status: 'pending',
+    failureReason: null,
     createdAt: new Date().toISOString(),
     startedAt: null,
     finishedAt: null
@@ -1140,7 +1217,8 @@ app.get('/api/sensors/commands', async (req, res) => {
 
 app.get('/api/sensors/commands/latest', async (req, res) => {
   res.set('Cache-Control', 'no-store');
-  const latest = await loadLatestCommand().catch(() => null);
+  const latestRaw = await loadLatestCommand().catch(() => null);
+  const latest = await reconcileCommand(latestRaw).catch(() => latestRaw);
   res.json({ ok: true, command: publicCommand(latest) });
 });
 
@@ -1155,7 +1233,9 @@ app.post('/api/sensors/commands/:id/status', async (req, res) => {
     res.status(400).json({ error: 'invalid_status' });
     return;
   }
-  const updated = await updateCommandStatus(req.params.id, status).catch(() => null);
+  const updated = await updateCommandStatus(req.params.id, status, {
+    failureReason: status === 'failed' ? 'pi_error' : null
+  }).catch(() => null);
   if(!updated){
     res.status(404).json({ error: 'command_not_found' });
     return;
@@ -1167,6 +1247,14 @@ process.on('uncaughtException', (err) => console.error('Uncaught exception:', er
 process.on('unhandledRejection', (err) => console.error('Unhandled rejection:', err));
 
 module.exports = app;
+module.exports.__pumpTest = {
+  PUMP_DURATION_SEC,
+  COMMAND_EXPIRY_MS,
+  COMMAND_RUN_GRACE_MS,
+  memoryCommands,
+  reconcileCommand,
+  updateCommandStatus
+};
 
 if (require.main === module) {
   const HOST = process.env.HOST || '0.0.0.0';
