@@ -214,6 +214,28 @@
       outline-offset: 2px;
     }
 
+    .segment-live {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .segment-live-dot {
+      width: 6px;
+      height: 6px;
+      flex: 0 0 auto;
+      border-radius: 999px;
+      background: #2BC48A;
+      box-shadow: 0 0 0 2px rgba(43, 196, 138, 0.16);
+      transition: background-color 0.22s ease, box-shadow 0.22s ease;
+    }
+
+    .segment[aria-pressed="true"] .segment-live-dot {
+      background: var(--green);
+      animation: livePulse 2.4s ease-out infinite;
+    }
+
     .page-shell {
       position: relative;
       z-index: 1;
@@ -439,6 +461,11 @@
       background: #F4F8FC;
       color: var(--muted);
       font-weight: 500;
+    }
+
+    .quiet-chip strong {
+      color: var(--muted-dark);
+      font-weight: 600;
     }
 
     .quality-panel {
@@ -675,6 +702,11 @@
     .status-pill[data-tone="alert"] {
       background: #FFECEB;
       color: #B42318;
+    }
+
+    .status-pill[data-tone="idle"] {
+      background: #F2F4F7;
+      color: var(--muted);
     }
 
     .sensor-reading {
@@ -1000,10 +1032,11 @@
 
       .segmented {
         width: 100%;
+        gap: 1px;
       }
 
       .segment {
-        flex: 1 1 0;
+        flex: 1 1 auto;
         padding-right: 5px;
         padding-left: 5px;
         font-size: 11px;
@@ -1310,7 +1343,8 @@
         scroll-behavior: auto;
       }
 
-      .live-dot {
+      .live-dot,
+      .segment[aria-pressed="true"] .segment-live-dot {
         animation: none;
       }
 
@@ -1352,9 +1386,10 @@
         <span class="brand-title">Smart Water Quality Analysis</span>
       </div>
 
-      <div class="segmented" id="stateSwitch" role="group" aria-label="Preview water quality states">
+      <div class="segmented" id="stateSwitch" role="group" aria-label="Live sensor readings and water quality presets">
         <span class="segment-glider" id="segmentGlider" aria-hidden="true"></span>
-        <button class="segment" type="button" data-state="optimal" aria-pressed="true">Optimal</button>
+        <button class="segment segment-live" type="button" data-state="live" aria-pressed="true"><span class="segment-live-dot" aria-hidden="true"></span>Live</button>
+        <button class="segment" type="button" data-state="optimal" aria-pressed="false">Optimal</button>
         <button class="segment" type="button" data-state="threeStage" aria-pressed="false">3-Stage</button>
         <button class="segment" type="button" data-state="fiveStage" aria-pressed="false">5-Stage</button>
         <button class="segment" type="button" data-state="sevenStage" aria-pressed="false">7-Stage RO</button>
@@ -1369,9 +1404,9 @@
       </div>
       <div class="live-status">
         <span class="live-dot" aria-hidden="true"></span>
-        <span id="liveModeLabel">Preview · Sample data</span>
+        <span id="liveModeLabel">Waiting for live data</span>
         <span class="live-divider" aria-hidden="true"></span>
-        <strong>Demo presets</strong>
+        <strong>Live mode</strong>
       </div>
     </div>
 
@@ -1390,8 +1425,8 @@
               <span class="recommendation-marker" aria-hidden="true"></span>
               <span>Recommended for your water</span>
             </div>
-            <h1 class="hero-title" id="recommendationTitle">Your water quality is optimal</h1>
-            <p class="hero-subtitle" id="recommendationSubtitle">All three indicators are within healthy drinking-water ranges. Keep your current filter on schedule and retest in 30 days.</p>
+            <h1 class="hero-title" id="recommendationTitle">Waiting for live sensor data</h1>
+            <p class="hero-subtitle" id="recommendationSubtitle">Live readings from the Raspberry Pi 5 will appear here automatically. You can explore the sample presets at the top in the meantime.</p>
 
             <div class="hero-pills">
               <span class="confidence-pill">
@@ -1399,8 +1434,9 @@
                   <path d="M8 1.55l.88 2.7c.17.54.59.96 1.13 1.13l2.7.88-2.7.88c-.54.17-.96.59-1.13 1.13L8 10.97l-.88-2.7a1.74 1.74 0 0 0-1.13-1.13l-2.7-.88 2.7-.88c.54-.17.96-.59 1.13-1.13L8 1.55Z" fill="currentColor"/>
                   <path d="M12.85 10.6l.38 1.17c.08.24.26.42.5.5l1.17.38-1.17.38c-.24.08-.42.26-.5.5l-.38 1.17-.38-1.17a.79.79 0 0 0-.5-.5l-1.17-.38 1.17-.38c.24-.08.42-.26.5-.5l.38-1.17Z" fill="currentColor" opacity=".62"/>
                 </svg>
-                <span id="confidenceText">Edge AI: loading preview…</span>
+                <span id="confidenceText">Edge AI: waiting for live sample</span>
               </span>
+              <span class="quiet-chip" id="filterLabelChip">Filter: <strong id="filterLabelValue">—</strong></span>
               <span class="quiet-chip">Household drinking water</span>
             </div>
           </div>
@@ -1417,21 +1453,21 @@
                 cy="60"
                 r="50"
                 fill="none"
-                stroke="#16A36A"
+                stroke="#CBD5E1"
                 stroke-width="7"
                 stroke-linecap="round"
                 stroke-dasharray="314.159"
-                stroke-dashoffset="12.566"
+                stroke-dashoffset="314.159"
               />
             </svg>
             <div class="score-center">
-              <span class="score-value" id="scoreValue">96</span>
+              <span class="score-value" id="scoreValue">—</span>
               <span class="score-unit">out of 100</span>
             </div>
           </div>
           <div>
             <p class="text-[11px] font-medium tracking-[-0.005em] text-muted">Water quality</p>
-            <p class="quality-label" id="qualityLabel" style="color:#16A36A">Excellent</p>
+            <p class="quality-label" id="qualityLabel" style="color:#62758A">Waiting</p>
             <p class="quality-caption">Based on 3 sensors</p>
           </div>
         </aside>
@@ -1448,7 +1484,7 @@
             </svg>
           </span>
           <p class="warning-copy"><strong>Note:</strong> pH level is outside the normal range — standard household filters do not adjust pH.</p>
-          <span class="warning-value"><span id="warningPhValue">8.7</span> pH</span>
+          <span class="warning-value"><span id="warningPhValue">—</span> pH</span>
         </div>
       </div>
     </div>
@@ -1460,19 +1496,19 @@
             <span class="sensor-dot" aria-hidden="true"></span>
             <h2 class="sensor-title">Total Dissolved Solids</h2>
           </div>
-          <span class="status-pill" id="tdsStatus" data-tone="optimal">
+          <span class="status-pill" id="tdsStatus" data-tone="idle">
             <span class="status-dot" aria-hidden="true"></span>
-            <span class="status-text">Optimal</span>
+            <span class="status-text">Waiting</span>
           </span>
         </div>
 
         <div class="sensor-reading">
-          <span class="sensor-value" id="tdsValue">184</span>
+          <span class="sensor-value" id="tdsValue">—</span>
           <span class="sensor-unit">ppm</span>
         </div>
         <div class="sensor-average">
           <span>24h average</span>
-          <strong id="tdsAvg">184</strong>
+          <strong id="tdsAvg">—</strong>
           <span>ppm</span>
         </div>
 
@@ -1491,19 +1527,19 @@
             <span class="sensor-dot" aria-hidden="true"></span>
             <h2 class="sensor-title">Acidity / Alkalinity</h2>
           </div>
-          <span class="status-pill" id="phStatus" data-tone="optimal">
+          <span class="status-pill" id="phStatus" data-tone="idle">
             <span class="status-dot" aria-hidden="true"></span>
-            <span class="status-text">Optimal</span>
+            <span class="status-text">Waiting</span>
           </span>
         </div>
 
         <div class="sensor-reading">
-          <span class="sensor-value" id="phValue">7.2</span>
+          <span class="sensor-value" id="phValue">—</span>
           <span class="sensor-unit">pH</span>
         </div>
         <div class="sensor-average">
           <span>24h average</span>
-          <strong id="phAvg">7.2</strong>
+          <strong id="phAvg">—</strong>
           <span>pH</span>
         </div>
 
@@ -1522,19 +1558,19 @@
             <span class="sensor-dot" aria-hidden="true"></span>
             <h2 class="sensor-title">Water Cloudiness</h2>
           </div>
-          <span class="status-pill" id="turbidityStatus" data-tone="optimal">
+          <span class="status-pill" id="turbidityStatus" data-tone="idle">
             <span class="status-dot" aria-hidden="true"></span>
-            <span class="status-text">Optimal</span>
+            <span class="status-text">Waiting</span>
           </span>
         </div>
 
         <div class="sensor-reading">
-          <span class="sensor-value" id="turbidityValue">0.4</span>
+          <span class="sensor-value" id="turbidityValue">—</span>
           <span class="sensor-unit">NTU</span>
         </div>
         <div class="sensor-average">
           <span>24h average</span>
-          <strong id="turbidityAvg">0.5</strong>
+          <strong id="turbidityAvg">—</strong>
           <span>NTU</span>
         </div>
 
@@ -1566,7 +1602,7 @@
         </div>
       </div>
 
-      <div class="edge-ai-panel" id="edgeAiPanel" data-state="preview" aria-live="polite">
+      <div class="edge-ai-panel" id="edgeAiPanel" data-state="waiting" aria-live="polite">
         <div class="edge-ai-item">
           <span class="edge-ai-label">Edge AI verdict</span>
           <span class="edge-ai-value" id="mlPrediction">—</span>
@@ -1584,6 +1620,10 @@
           <span class="edge-ai-value" id="mlBandValue">—</span>
         </div>
         <div class="edge-ai-item">
+          <span class="edge-ai-label">Combined verdict</span>
+          <span class="edge-ai-value" id="mlSafeValue">—</span>
+        </div>
+        <div class="edge-ai-item">
           <span class="edge-ai-label">Model source</span>
           <span class="edge-ai-value" id="mlSourceValue">—</span>
         </div>
@@ -1592,7 +1632,7 @@
           <span class="edge-ai-value" id="mlTempValue">—</span>
         </div>
       </div>
-      <p class="edge-ai-note" id="edgeAiNote">Preview values run the exported Edge AI model on the sample readings. Connect the Pi 5 for live on-device inference.</p>
+      <p class="edge-ai-note" id="edgeAiNote">Connect the Raspberry Pi 5 to see live readings and on-device Edge AI inference.</p>
 
     </section>
 
@@ -1611,13 +1651,13 @@
     </section>
 
     <footer class="page-footer">
-      <p>Demo preview — sample readings for illustration only.</p>
+      <p>Live readings come from the Raspberry Pi 5 — sample presets are for illustration only.</p>
       <p>Filter classes follow Egyptian Decree 458/2007: no stage · 3-stage · 5-stage · 7-stage RO. pH outside 6.5–8.5 triggers a warning.</p>
       <p>Sensors measure physical/chemical parameters only — they do not detect bacteria or heavy metals.</p>
     </footer>
     <p class="install-hint">Install on iPhone: tap <strong>Share</strong> → <strong>Add to Home Screen</strong>.</p>
 
-    <p class="sr-only" id="srSummary" aria-live="polite">Optimal sample. TDS 184 ppm, pH 7.2, turbidity 0.4 NTU. Water quality excellent. Edge AI preview pending.</p>
+    <p class="sr-only" id="srSummary" aria-live="polite">Waiting for live sensor data.</p>
   </main>
 
   <div class="action-toast" id="actionToast" role="status" aria-live="polite" hidden></div>
@@ -1679,14 +1719,16 @@
 
       const samples = {
         optimal: {
+          filter_label: 'No Filter',
           headline: 'Your water quality is optimal',
-          subtitle: 'All three indicators are within healthy drinking-water ranges. Keep your current filter on schedule and retest in 30 days.',
+          subtitle: 'All three indicators are within healthy drinking-water ranges — clean mineral water needing no filtration. Retest in 30 days.',
           score: 96,
           tds: { value: 184, trend: [191, 188, 185, 187, 181, 179, 183, 186, 182, 180, 183, 184] },
           ph: { value: 7.2, trend: [7.1, 7.2, 7.15, 7.18, 7.12, 7.2, 7.22, 7.18, 7.16, 7.21, 7.19, 7.2] },
           turbidity: { value: 0.4, trend: [0.6, 0.55, 0.5, 0.52, 0.45, 0.48, 0.42, 0.46, 0.41, 0.39, 0.42, 0.4] }
         },
         threeStage: {
+          filter_label: '3-Stage',
           headline: '3-Stage Filter Recommended',
           subtitle: 'To reduce fine sediment and improve taste. pH and dissolved solids are in range, while turbidity is slightly elevated.',
           score: 83,
@@ -1695,6 +1737,7 @@
           turbidity: { value: 2.6, trend: [2.1, 2.2, 2.4, 2.3, 2.6, 2.5, 2.7, 2.6, 2.5, 2.8, 2.7, 2.6] }
         },
         fiveStage: {
+          filter_label: '5-Stage',
           headline: '5-Stage Filter Recommended',
           subtitle: 'To remove moderate turbidity and improve water clarity. Added carbon stages help polish taste and reduce odor.',
           score: 65,
@@ -1703,6 +1746,7 @@
           turbidity: { value: 3.9, trend: [2.8, 3.0, 3.2, 3.1, 3.4, 3.5, 3.6, 3.8, 3.7, 4.0, 3.8, 3.9] }
         },
         sevenStage: {
+          filter_label: '7-Stage RO',
           headline: '7-Stage RO System Recommended',
           subtitle: 'To lower high dissolved solids and sediment, and restore clear drinking water. Reverse osmosis suits this water profile.',
           score: 38,
@@ -1755,6 +1799,7 @@
         headline: document.getElementById('recommendationTitle'),
         subtitle: document.getElementById('recommendationSubtitle'),
         confidence: document.getElementById('confidenceText'),
+        filterLabelValue: document.getElementById('filterLabelValue'),
         score: document.getElementById('scoreValue'),
         scoreRing: document.getElementById('scoreRing'),
         quality: document.getElementById('qualityLabel'),
@@ -1767,6 +1812,7 @@
         mlConfidenceValue: document.getElementById('mlConfidenceValue'),
         mlProbabilityValue: document.getElementById('mlProbabilityValue'),
         mlBandValue: document.getElementById('mlBandValue'),
+        mlSafeValue: document.getElementById('mlSafeValue'),
         mlSourceValue: document.getElementById('mlSourceValue'),
         mlTempValue: document.getElementById('mlTempValue')
       };
@@ -1994,16 +2040,19 @@
 
       function renderEdgeAi(ml, opts = {}) {
         const live = Boolean(opts.live);
+        const stale = Boolean(opts.stale);
         const hasMl = hasMlVerdict(ml);
-        if (el.edgeAiPanel) el.edgeAiPanel.dataset.state = !live ? 'preview' : (hasMl ? 'live' : 'live-no-ml');
+        if (el.edgeAiPanel) {
+          el.edgeAiPanel.dataset.state = !live ? 'preview' : stale ? 'stale' : (hasMl ? 'live' : 'live-no-ml');
+        }
         if (el.mlPrediction) {
           if (hasMl) {
             const potable = Number(ml.ml_potability) === 1;
             el.mlPrediction.textContent = potable ? 'Potable' : 'Not potable';
             el.mlPrediction.dataset.tone = potable ? 'good' : 'bad';
           } else {
-            el.mlPrediction.textContent = live ? 'Awaiting ML payload' : '—';
-            el.mlPrediction.dataset.tone = live ? 'warn' : '';
+            el.mlPrediction.textContent = stale ? 'No ML in last reading' : (live ? 'Awaiting ML payload' : '—');
+            el.mlPrediction.dataset.tone = (live || stale) ? 'warn' : '';
           }
         }
         const conf = hasMl && ml.ml_confidence !== null ? Number(ml.ml_confidence) : NaN;
@@ -2018,12 +2067,24 @@
           el.mlBandValue.textContent = bandLabel(band);
           el.mlBandValue.dataset.tone = band === 'potable' ? 'good' : band === 'borderline' ? 'warn' : band === 'unsafe' ? 'bad' : '';
         }
+        if (el.mlSafeValue) {
+          if (hasMl) {
+            const safe = ml.safe === true;
+            el.mlSafeValue.textContent = safe ? 'Safe' : 'Caution';
+            el.mlSafeValue.dataset.tone = safe ? 'good' : 'warn';
+          } else {
+            el.mlSafeValue.textContent = '—';
+            el.mlSafeValue.dataset.tone = '';
+          }
+        }
         if (el.mlSourceValue) el.mlSourceValue.textContent = hasMl ? mlSourceLabel(ml.ml_source) : '—';
         const temp = opts.temperature !== null && opts.temperature !== undefined ? Number(opts.temperature) : NaN;
         if (el.mlTempValue) el.mlTempValue.textContent = Number.isFinite(temp) ? `${temp.toFixed(1)} °C` : '—';
         if (el.edgeAiNote) {
           if (!live) {
             el.edgeAiNote.textContent = 'Preview values run the exported Edge AI model on the sample readings. Connect the Pi 5 for live on-device inference.';
+          } else if (stale) {
+            el.edgeAiNote.textContent = 'Pi 5 offline — showing the last received reading until it reconnects.';
           } else if (!hasMl) {
             el.edgeAiNote.textContent = 'Live readings are arriving without ML fields — the Pi is running an older sensor_client.py. Deploy pi_edge/deploy_ml.sh on the Pi to enable Edge AI.';
           } else {
@@ -2033,11 +2094,84 @@
         }
       }
 
-      function markEdgeAiStale() {
+      function renderEdgeAiWaiting() {
+        if (el.edgeAiPanel) el.edgeAiPanel.dataset.state = 'waiting';
+        if (el.mlPrediction) {
+          el.mlPrediction.textContent = 'Waiting for live reading';
+          el.mlPrediction.dataset.tone = 'warn';
+        }
+        [el.mlConfidenceValue, el.mlProbabilityValue, el.mlBandValue, el.mlSafeValue, el.mlSourceValue, el.mlTempValue].forEach((node) => {
+          if (!node) return;
+          node.textContent = '—';
+          node.dataset.tone = '';
+        });
+        if (el.edgeAiNote) el.edgeAiNote.textContent = 'Connect the Raspberry Pi 5 to see live readings and on-device Edge AI inference.';
+      }
+
+      function deriveFilterLabel(ph, tds, turbidity) {
+        const t = Number(tds);
+        const p = Number(ph);
+        const tb = Number(turbidity);
+        if (Number.isFinite(t) && t >= 600) return '7-Stage RO';
+        if (Number.isFinite(tb) && tb > 5) return '5-Stage';
+        if (Number.isFinite(tb) && tb > 1) return '3-Stage';
+        if (Number.isFinite(t) || Number.isFinite(p) || Number.isFinite(tb)) return 'No Filter';
+        return '—';
+      }
+
+      function setFilterLabel(label) {
+        if (el.filterLabelValue) el.filterLabelValue.textContent = label || '—';
+      }
+
+      function setNodeText(node, text) {
+        if (!node) return;
+        if (numberAnimations.has(node)) {
+          cancelAnimationFrame(numberAnimations.get(node));
+          numberAnimations.delete(node);
+        }
+        node.textContent = text;
+      }
+
+      function setSensorWaiting(key) {
+        setNodeText(document.getElementById(`${key}Value`), '—');
+        setNodeText(document.getElementById(`${key}Avg`), '—');
+        setStatus(document.getElementById(`${key}Status`), { label: 'Waiting', tone: 'idle' });
+        const chart = chartInstances[key];
+        if (chart) {
+          chart.data.datasets[0].data = [];
+          chart.update();
+        }
+      }
+
+      function renderWaitingState() {
+        if (activeTab !== 'live') return;
         kioskRuntime.live = false;
-        kioskRuntime.source = 'stale';
-        if (el.edgeAiPanel) el.edgeAiPanel.dataset.state = 'stale';
-        if (el.edgeAiNote) el.edgeAiNote.textContent = 'Pi 5 offline — showing the last received reading until it reconnects.';
+        kioskRuntime.source = 'offline';
+        kioskRuntime.ml = null;
+        kioskRuntime.temperature_c = null;
+
+        el.headline.textContent = 'Waiting for live sensor data';
+        el.subtitle.textContent = 'Live readings from the Raspberry Pi 5 will appear here automatically. You can explore the sample presets at the top in the meantime.';
+        el.confidence.textContent = 'Edge AI: waiting for live sample';
+        setFilterLabel('—');
+        renderEdgeAiWaiting();
+
+        setNodeText(el.score, '—');
+        el.scoreRing.style.stroke = '#CBD5E1';
+        el.scoreRing.style.strokeDashoffset = String(ringCircumference);
+        el.quality.textContent = 'Waiting';
+        el.quality.style.color = '#62758A';
+
+        el.warning.classList.remove('is-visible');
+        el.warning.setAttribute('aria-hidden', 'true');
+        el.warningPh.textContent = '—';
+
+        setSensorWaiting('tds');
+        setSensorWaiting('ph');
+        setSensorWaiting('turbidity');
+
+        el.srSummary.textContent = 'Waiting for live sensor data.';
+        updateLiveStatusUI();
       }
 
       function renderState(key) {
@@ -2046,13 +2180,18 @@
 
         const meta = qualityMeta(state.score);
         const previewMl = previewEdgeAi(state.ph.value, state.tds.value, state.turbidity.value);
+        kioskRuntime.live = false;
+        kioskRuntime.source = 'preview';
         kioskRuntime.ml = previewMl;
         kioskRuntime.temperature_c = null;
 
         el.headline.textContent = state.headline;
         el.subtitle.textContent = state.subtitle;
         el.confidence.textContent = mlSummaryText(previewMl, false);
+        setFilterLabel(state.filter_label || deriveFilterLabel(state.ph.value, state.tds.value, state.turbidity.value));
         renderEdgeAi(previewMl, { live: false });
+        setReportStatus('Preview · Sample data', 'Demo presets');
+        setPiPill(false, 'Live updates paused');
 
         animateNumber(el.score, state.score, 0);
         el.scoreRing.style.stroke = meta.color;
@@ -2074,7 +2213,7 @@
           sevenStage: '7-stage reverse osmosis'
         }[key];
 
-        el.srSummary.textContent = `${stateName} sample. TDS ${formatNumber(state.tds.value)} ppm, pH ${state.ph.value.toFixed(1)}, turbidity ${state.turbidity.value.toFixed(1)} NTU. Water quality ${meta.label.toLowerCase()}. ${el.confidence.textContent}.`;
+        el.srSummary.textContent = `${stateName} sample. TDS ${formatNumber(state.tds.value)} ppm, pH ${state.ph.value.toFixed(1)}, turbidity ${state.turbidity.value.toFixed(1)} NTU. Water quality ${meta.label.toLowerCase()}. Filter recommendation: ${state.filter_label || deriveFilterLabel(state.ph.value, state.tds.value, state.turbidity.value)}. ${el.confidence.textContent}.`;
 
         playHeroTransition();
       }
@@ -2098,7 +2237,8 @@
       }
 
       function selectState(key, moveFocus = false) {
-        if (!samples[key]) return;
+        if (key !== 'live' && !samples[key]) return;
+        activeTab = key;
 
         el.switch.querySelectorAll('.segment').forEach((button) => {
           const selected = button.dataset.state === key;
@@ -2107,7 +2247,24 @@
         });
 
         positionGlider(true);
-        renderState(key);
+
+        if (key === 'live') {
+          if (liveState.payload && liveState.fresh) {
+            const ageMs = Date.now() - liveState.receivedAtMs;
+            if (ageMs > 12000) {
+              liveState.fresh = false;
+              liveState.ageSec = Math.max(Number(liveState.ageSec) || 0, Math.round(ageMs / 1000));
+            }
+          }
+          if (liveState.payload) renderLivePayload();
+          else renderWaitingState();
+          startLivePolling();
+          resumeDirectPiConnection();
+        } else {
+          stopLivePolling();
+          pauseDirectPiConnection();
+          renderState(key);
+        }
       }
 
       el.switch.querySelectorAll('.segment').forEach((button) => {
@@ -2134,9 +2291,9 @@
         selectState(buttons[nextIndex].dataset.state, true);
       });
 
-      chartInstances.tds = makeChart('tdsChart', '#1677C8', samples.optimal.tds.trend);
-      chartInstances.ph = makeChart('phChart', '#16A36A', samples.optimal.ph.trend);
-      chartInstances.turbidity = makeChart('turbidityChart', '#E6A23C', samples.optimal.turbidity.trend);
+      chartInstances.tds = makeChart('tdsChart', '#1677C8', []);
+      chartInstances.ph = makeChart('phChart', '#16A36A', []);
+      chartInstances.turbidity = makeChart('turbidityChart', '#E6A23C', []);
 
       const piEls = {
         pill: document.getElementById('piConnectionPill'),
@@ -2151,7 +2308,7 @@
       const kioskRuntime = {
         apiUrl: '',
         live: false,
-        source: 'preview',
+        source: 'offline',
         ml: null,
         temperature_c: null,
         ws: null,
@@ -2159,6 +2316,18 @@
         toastTimer: null
       };
       window.__waterKioskState = kioskRuntime;
+
+      let activeTab = 'live';
+      let livePollTimer = null;
+      const liveState = {
+        payload: null,
+        source: '',
+        fresh: false,
+        ageSec: null,
+        timestampMs: 0,
+        receivedAtMs: 0,
+        connectionText: 'Waiting for Pi 5 (Auto-Connect)'
+      };
 
       function showToast(msg, tone = 'info') {
         if (!piEls.toast) return;
@@ -2186,6 +2355,11 @@
               headline: '3-Stage Filter Recommended',
               subtitle: 'Moderate turbidity detected. PP sediment and dual carbon stages will polish clarity, taste, and odor.'
             };
+          case 'No Filter':
+            return {
+              headline: 'Your water quality is optimal',
+              subtitle: 'No filtration needed — all three indicators are within healthy drinking-water ranges (Decree 458/2007 & WHO).'
+            };
           default:
             return {
               headline: 'Your water quality is optimal',
@@ -2194,34 +2368,83 @@
         }
       }
 
-      function applyPiTelemetry(data) {
-        if (!data || typeof data.tds !== 'number') return;
-        kioskRuntime.live = true;
-        kioskRuntime.source = 'pi-live';
-        if (piEls.pill) piEls.pill.dataset.live = 'true';
-        if (piEls.pillText) {
-          piEls.pillText.textContent = data.hardware_mode === 'live' ? 'Live Pi 5 Connected' : 'Pi 5 API Connected (Sim)';
+      function setPiPill(live, text) {
+        if (piEls.pill) piEls.pill.dataset.live = String(Boolean(live));
+        if (piEls.pillText && text) piEls.pillText.textContent = text;
+      }
+
+      function setReportStatus(modeLabel, stampLabel) {
+        if (piEls.liveMode && modeLabel) piEls.liveMode.textContent = modeLabel;
+        if (piEls.liveStamp && stampLabel) piEls.liveStamp.textContent = stampLabel;
+      }
+
+      function clockTime(ms) {
+        try {
+          return new Date(ms || Date.now()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        } catch (_) {
+          return '--:--:--';
         }
-        if (piEls.liveMode) piEls.liveMode.textContent = 'Live sampling';
-        if (piEls.liveStamp) {
-          piEls.liveStamp.textContent = `Live Pi 5 · ${new Date(data.timestamp || Date.now()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`;
+      }
+
+      function payloadTimestampMs(data) {
+        const parsed = data && data.timestamp ? Date.parse(data.timestamp) : NaN;
+        return Number.isFinite(parsed) ? parsed : Date.now();
+      }
+
+      function isFiniteReading(value) {
+        return value !== null && value !== undefined && value !== '' && typeof value !== 'boolean' && Number.isFinite(Number(value));
+      }
+
+      function updateLiveStatusUI() {
+        if (activeTab !== 'live') return;
+        const data = liveState.payload;
+        if (data && liveState.fresh) {
+          setPiPill(true, data.hardware_mode === 'live' ? 'Live Pi 5 Connected' : 'Pi 5 API Connected (Sim)');
+          setReportStatus('Live sampling', `Live Pi 5 · ${clockTime(payloadTimestampMs(data))}`);
+        } else if (data) {
+          const hasAge = liveState.ageSec !== null && liveState.ageSec !== undefined && Number.isFinite(Number(liveState.ageSec));
+          setPiPill(false, hasAge ? `Pi Offline · last seen ${Number(liveState.ageSec)}s ago` : 'Pi Offline');
+          setReportStatus('Pi offline · last reading', `Last seen ${clockTime(payloadTimestampMs(data))}`);
+        } else {
+          setPiPill(false, liveState.connectionText || 'Waiting for Pi 5 (Auto-Connect)');
+          setReportStatus('Waiting for live data', 'Live mode');
+        }
+      }
+
+      function renderLivePayload() {
+        if (activeTab !== 'live') return;
+        const data = liveState.payload;
+        if (!data) {
+          renderWaitingState();
+          return;
         }
 
-        const copy = recommendationCopy(data.filter_label);
-        const meta = qualityMeta(data.score ?? 90);
+        const fresh = liveState.fresh;
+        const filterLabel = data.filter_label || deriveFilterLabel(data.ph, data.tds, data.turbidity);
+        const copy = recommendationCopy(filterLabel);
+        const score = isFiniteReading(data.score) ? Number(data.score) : 90;
+        const meta = qualityMeta(score);
         const ml = (data.ml && typeof data.ml === 'object') ? data.ml : null;
-        const temp = (data.temperature_c !== null && data.temperature_c !== undefined && Number.isFinite(Number(data.temperature_c)))
-          ? Number(data.temperature_c)
-          : null;
+        const temp = isFiniteReading(data.temperature_c) ? Number(data.temperature_c) : null;
+
+        kioskRuntime.live = fresh;
+        kioskRuntime.source = fresh ? (liveState.source || 'pi-live') : 'stale';
         kioskRuntime.ml = ml;
         kioskRuntime.temperature_c = temp;
+
+        updateLiveStatusUI();
+
         el.headline.textContent = copy.headline;
         el.subtitle.textContent = copy.subtitle;
-        el.confidence.textContent = mlSummaryText(ml, true);
-        renderEdgeAi(ml, { live: true, temperature: temp });
-        animateNumber(el.score, data.score ?? 90, 0);
+        el.confidence.textContent = (!fresh && !hasMlVerdict(ml))
+          ? 'Edge AI: last reading had no ML verdict'
+          : mlSummaryText(ml, true);
+        setFilterLabel(filterLabel);
+        renderEdgeAi(ml, { live: true, temperature: temp, stale: !fresh });
+
+        animateNumber(el.score, score, 0);
         el.scoreRing.style.stroke = meta.color;
-        el.scoreRing.style.strokeDashoffset = String(ringCircumference * (1 - (data.score ?? 90) / 100));
+        el.scoreRing.style.strokeDashoffset = String(ringCircumference * (1 - score / 100));
         el.quality.textContent = meta.label;
         el.quality.style.color = meta.textColor;
 
@@ -2233,28 +2456,124 @@
         updateSensor('ph', { value: data.ph, trend: phTrend }, 1, phStatus);
         updateSensor('turbidity', { value: data.turbidity, trend: turbTrend }, 1, turbidityStatus);
 
-        el.srSummary.textContent = `${data.hardware_mode === 'live' ? 'Live' : 'Simulated'} sample. TDS ${formatNumber(data.tds)} ppm, pH ${Number(data.ph).toFixed(2)}, turbidity ${Number(data.turbidity).toFixed(2)} NTU. ${copy.headline}. ${el.confidence.textContent}.`;
+        const modeLabel = fresh ? (data.hardware_mode === 'live' ? 'Live' : 'Simulated') : 'Stale';
+        el.srSummary.textContent = `${modeLabel} sample. TDS ${formatNumber(data.tds)} ppm, pH ${Number(data.ph).toFixed(2)}, turbidity ${Number(data.turbidity).toFixed(2)} NTU. ${copy.headline}. Filter recommendation: ${filterLabel}. ${el.confidence.textContent}.`;
+        playHeroTransition();
+      }
+
+      function markLiveStale(ageSec) {
+        if (!liveState.payload) return;
+        liveState.fresh = false;
+        if (ageSec !== undefined && ageSec !== null) liveState.ageSec = ageSec;
+        if (activeTab !== 'live') return;
+        kioskRuntime.live = false;
+        kioskRuntime.source = 'stale';
+        updateLiveStatusUI();
+        renderEdgeAi(kioskRuntime.ml, { live: true, temperature: kioskRuntime.temperature_c, stale: true });
+        if (!hasMlVerdict(kioskRuntime.ml)) el.confidence.textContent = 'Edge AI: last reading had no ML verdict';
+        const data = liveState.payload;
+        el.srSummary.textContent = `Stale sample. TDS ${formatNumber(data.tds)} ppm, pH ${Number(data.ph).toFixed(2)}, turbidity ${Number(data.turbidity).toFixed(2)} NTU. ${el.headline.textContent}. ${el.confidence.textContent}.`;
+      }
+
+      function hasFreshDirectStream(now = Date.now()) {
+        return Boolean(
+          liveState.fresh &&
+          liveState.source === 'pi-live' &&
+          kioskRuntime.ws &&
+          kioskRuntime.ws.readyState === WebSocket.OPEN &&
+          now - liveState.receivedAtMs < 12000
+        );
+      }
+
+      function receiveLivePayload(data, opts = {}) {
+        if (!data || !isFiniteReading(data.tds) || !isFiniteReading(data.ph) || !isFiniteReading(data.turbidity)) return;
+        const payload = { ...data, tds: Number(data.tds), ph: Number(data.ph), turbidity: Number(data.turbidity) };
+        const source = opts.source || 'pi-live';
+        const fresh = opts.fresh !== false;
+        const tsMs = payloadTimestampMs(payload);
+        const now = Date.now();
+
+        if (!fresh) {
+          // Never let stale cloud data override a fresh direct Pi stream.
+          if (hasFreshDirectStream(now)) return;
+          const payloadChanged = !liveState.payload || liveState.timestampMs !== tsMs;
+          liveState.payload = payload;
+          liveState.source = source;
+          liveState.fresh = false;
+          liveState.ageSec = (opts.ageSec === 0 || opts.ageSec) ? opts.ageSec : liveState.ageSec;
+          liveState.timestampMs = tsMs;
+          if (payloadChanged) {
+            const age = (opts.ageSec === 0 || opts.ageSec) ? Number(opts.ageSec) : NaN;
+            liveState.receivedAtMs = Number.isFinite(age) ? now - age * 1000 : 0;
+          }
+          if (activeTab !== 'live') return;
+          if (payloadChanged) renderLivePayload();
+          else markLiveStale(liveState.ageSec);
+          return;
+        }
+
+        const samePayload = Boolean(liveState.payload) && liveState.timestampMs === tsMs && liveState.fresh && liveState.source === source;
+        liveState.payload = payload;
+        liveState.source = source;
+        liveState.fresh = true;
+        liveState.ageSec = 0;
+        liveState.timestampMs = tsMs;
+        liveState.receivedAtMs = now;
+        if (activeTab !== 'live') return;
+        if (!samePayload) renderLivePayload();
+        else updateLiveStatusUI();
       }
 
       function scheduleReconnect() {
-        if (kioskRuntime.reconnectTimer) return;
+        if (activeTab !== 'live' || kioskRuntime.reconnectTimer) return;
         kioskRuntime.reconnectTimer = setTimeout(() => {
           kioskRuntime.reconnectTimer = null;
+          if (activeTab !== 'live') return;
           if (!kioskRuntime.ws || kioskRuntime.ws.readyState !== WebSocket.OPEN) {
             pollAndMaintainConnection(false);
           }
         }, 4000);
       }
 
-      function setPiOffline(msg) {
-        const wasLive = kioskRuntime.live;
-        kioskRuntime.live = false;
-        kioskRuntime.source = 'preview';
-        if (piEls.pill) piEls.pill.dataset.live = 'false';
-        if (piEls.pillText) piEls.pillText.textContent = msg || 'Reconnecting to Pi 5...';
-        if (piEls.liveMode) piEls.liveMode.textContent = 'Preview · Sample data';
-        if (piEls.liveStamp) piEls.liveStamp.textContent = 'Demo preview';
-        if (wasLive) markEdgeAiStale();
+      function pauseDirectPiConnection() {
+        if (kioskRuntime.reconnectTimer) {
+          clearTimeout(kioskRuntime.reconnectTimer);
+          kioskRuntime.reconnectTimer = null;
+        }
+        if (kioskRuntime.ws) {
+          const ws = kioskRuntime.ws;
+          kioskRuntime.ws = null;
+          ws.onopen = null;
+          ws.onmessage = null;
+          ws.onerror = null;
+          ws.onclose = null;
+          try { ws.close(); } catch (_) {}
+        }
+      }
+
+      function resumeDirectPiConnection() {
+        if (activeTab !== 'live' || kioskRuntime.ws || kioskRuntime.reconnectTimer) return;
+        pollAndMaintainConnection(false);
+      }
+
+      function handleDirectPiUnavailable(msg) {
+        if (liveState.fresh && liveState.source === 'cloud-push') {
+          scheduleReconnect();
+          return;
+        }
+        if (hasFreshDirectStream()) {
+          scheduleReconnect();
+          return;
+        }
+        if (liveState.payload) {
+          const ageSec = liveState.fresh
+            ? Math.max(0, Math.round((Date.now() - liveState.receivedAtMs) / 1000))
+            : liveState.ageSec;
+          markLiveStale(ageSec);
+        } else {
+          liveState.connectionText = msg || 'Waiting for Pi 5 (Auto-Connect)';
+          if (activeTab === 'live') updateLiveStatusUI();
+        }
         scheduleReconnect();
       }
 
@@ -2276,7 +2595,10 @@
             }
           };
           ws.onmessage = (ev) => {
-            try { applyPiTelemetry(JSON.parse(ev.data)); } catch (_) {}
+            try {
+              const payload = JSON.parse(ev.data);
+              receiveLivePayload(payload, { source: 'pi-live', fresh: true });
+            } catch (_) {}
           };
           ws.onerror = () => {
             try { ws.close(); } catch (_) {}
@@ -2284,7 +2606,7 @@
           ws.onclose = () => {
             if (kioskRuntime.ws === ws) {
               kioskRuntime.ws = null;
-              setPiOffline('Reconnecting to Pi 5...');
+              handleDirectPiUnavailable('Waiting for Pi 5 (Auto-Connect)');
             }
           };
         } catch (_) {
@@ -2303,18 +2625,18 @@
             kioskRuntime.apiUrl = result.piApiUrl;
             if (piEls.urlInput && result.piApiUrl) piEls.urlInput.value = result.piApiUrl;
             try { localStorage.setItem('piApiUrl', result.piApiUrl); } catch (_) {}
-            applyPiTelemetry(result.data);
+            receiveLivePayload(result.data, { source: result.source === 'cloud' ? 'cloud-push' : 'pi-live', fresh: true });
             openTelemetrySocket(result.piApiUrl);
             if (userInitiated) showToast(`Connected to Raspberry Pi 5 (${result.piApiUrl})`);
           } else {
             if (result.piApiUrl && piEls.urlInput && !piEls.urlInput.value) {
               piEls.urlInput.value = result.piApiUrl;
             }
-            setPiOffline('Waiting for Pi 5 (Auto-Connect)');
+            handleDirectPiUnavailable('Waiting for Pi 5 (Auto-Connect)');
             if (userInitiated) showToast('Raspberry Pi 5 not reachable yet — auto-reconnecting...', 'error');
           }
         } catch (_) {
-          setPiOffline('Waiting for Pi 5 (Auto-Connect)');
+          handleDirectPiUnavailable('Waiting for Pi 5 (Auto-Connect)');
         }
       }
 
@@ -2326,39 +2648,52 @@
       });
 
       // Cloud push stream: the Pi POSTs readings to /api/sensors/ingest and
-      // we poll the latest stored reading here. Fresh (<10s) readings drive
-      // the same dashboard updates as direct Pi telemetry.
-      let cloudLive = false;
-      let lastCloudTimestamp = null;
+      // we poll the latest stored reading here while the Live tab is active.
+      // Fresh (<10s) readings drive live updates; older cached readings are
+      // shown as the last received sample with an offline/stale status.
+      // Selecting a preset pauses this polling completely.
+      function startLivePolling() {
+        if (activeTab !== 'live' || livePollTimer !== null) return;
+        pollLatestSensors();
+        livePollTimer = setInterval(pollLatestSensors, 3000);
+      }
+
+      function stopLivePolling() {
+        if (livePollTimer === null) return;
+        clearInterval(livePollTimer);
+        livePollTimer = null;
+      }
+
+      function markCloudReadingUnavailable() {
+        if (hasFreshDirectStream()) return;
+        if (liveState.payload) {
+          const ageSec = liveState.receivedAtMs
+            ? Math.max(0, Math.round((Date.now() - liveState.receivedAtMs) / 1000))
+            : liveState.ageSec;
+          markLiveStale(ageSec);
+        } else {
+          liveState.connectionText = 'Waiting for Pi 5 (Auto-Connect)';
+          if (activeTab === 'live') updateLiveStatusUI();
+        }
+      }
+
       async function pollLatestSensors(){
+        if (activeTab !== 'live') return;
         try {
           const res = await fetch('/api/sensors/latest', { cache: 'no-store' });
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
           const result = await res.json();
-          if (result.fresh && result.data) {
-            cloudLive = true;
-            if (result.data.timestamp !== lastCloudTimestamp) {
-              lastCloudTimestamp = result.data.timestamp;
-              applyPiTelemetry(result.data);
-              kioskRuntime.source = 'cloud-push';
-            }
-          } else if (cloudLive) {
-            cloudLive = false;
-            lastCloudTimestamp = null;
-            if (piEls.pill) piEls.pill.dataset.live = 'false';
-            if (piEls.pillText) piEls.pillText.textContent = `Pi Offline · last seen ${result.ageSec ?? '?'}s ago`;
-            if (piEls.liveMode) piEls.liveMode.textContent = 'Preview · Sample data';
-            if (piEls.liveStamp) piEls.liveStamp.textContent = 'Demo preview';
-            markEdgeAiStale();
+          if (result && result.data) {
+            receiveLivePayload(result.data, {
+              source: 'cloud-push',
+              fresh: Boolean(result.fresh),
+              ageSec: result.ageSec
+            });
+            return;
           }
+          markCloudReadingUnavailable();
         } catch (_) {
-          if (cloudLive) {
-            cloudLive = false;
-            lastCloudTimestamp = null;
-            if (piEls.pill) piEls.pill.dataset.live = 'false';
-            if (piEls.pillText) piEls.pillText.textContent = 'Pi Offline';
-            markEdgeAiStale();
-          }
+          markCloudReadingUnavailable();
         }
       }
 
@@ -2431,7 +2766,7 @@
       const initialise = async () => {
         positionGlider(false);
         el.switch.classList.add('is-ready');
-        renderState('optimal');
+        renderWaitingState();
 
         let initialUrl = '';
         try { initialUrl = localStorage.getItem('piApiUrl') || ''; } catch (_) {}
@@ -2443,9 +2778,10 @@
         }
         kioskRuntime.apiUrl = initialUrl;
         if (piEls.urlInput && initialUrl) piEls.urlInput.value = initialUrl;
-        pollAndMaintainConnection(false);
-        pollLatestSensors();
-        setInterval(pollLatestSensors, 3000);
+        if (activeTab === 'live') {
+          resumeDirectPiConnection();
+          startLivePolling();
+        }
         pollPumpStatus();
         setInterval(pollPumpStatus, 3000);
       };
